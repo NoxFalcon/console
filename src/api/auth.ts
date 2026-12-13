@@ -10,6 +10,10 @@ export interface LoginResponse {
   expiresAt: number
 }
 
+export interface CurrentUserResponse {
+  username: string
+}
+
 export interface UpdateCredentialsRequest {
   currentPassword: string
   newUsername?: string | null
@@ -30,6 +34,18 @@ export function login(data: LoginRequest, baseURL?: string): Promise<LoginRespon
     data,
     baseURL,
     skipAuth: true,
+  })
+}
+
+/**
+ * 校验当前 Bearer 会话令牌并获取当前登录用户名。
+ *
+ * @return 当前登录用户信息
+ */
+export function getCurrentUser(): Promise<CurrentUserResponse> {
+  return request<CurrentUserResponse>({
+    url: '/api/v1/auth/me',
+    method: 'GET',
   })
 }
 

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import logoUrl from '../assets/logo.svg'
+import { useAuth } from '../composables/useAuth'
 import { setLocale, type SupportedLocale } from '../i18n'
 
 interface Props {
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const { currentUsername } = useAuth()
 
 const nextLocale = computed<SupportedLocale>(() => (locale.value === 'zh-CN' ? 'en-US' : 'zh-CN'))
 
@@ -70,6 +72,9 @@ function handleLogout(): void {
         </div>
 
         <div class="topbar-right">
+          <span v-if="currentUsername" class="user-label mono">
+            {{ currentUsername }}
+          </span>
           <button type="button" class="topbar-btn" @click="handleToggleLocale">
             {{ locale === 'zh-CN' ? 'EN' : '中文' }}
           </button>
@@ -174,6 +179,12 @@ function handleLogout(): void {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.user-label {
+  margin-right: 4px;
+  font-size: 12px;
+  color: #4b5563;
 }
 
 .topbar-btn {

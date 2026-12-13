@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { updateCredentials, type UpdateCredentialsRequest } from '../../api/auth'
 import { ApiError } from '../../api/types'
-import { useAuth } from '../../composables/useAuth'
+import { resetAuthState, useAuth } from '../../composables/useAuth'
 import ConsoleLayout from '../../layouts/ConsoleLayout.vue'
 import { clearSession } from '../../utils/authStorage'
 import CredentialsForm from './components/CredentialsForm.vue'
@@ -39,6 +39,7 @@ async function handleCredentialsSubmit(payload: UpdateCredentialsRequest): Promi
   try {
     await updateCredentials(payload)
     clearSession()
+    resetAuthState()
     await router.replace({ name: 'login' })
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {

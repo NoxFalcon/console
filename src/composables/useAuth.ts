@@ -1,7 +1,7 @@
 import { ref } from 'vue'
-import { login, logout } from '../api/auth'
+import { getCurrentUser, login, logout } from '../api/auth'
 import { ApiError } from '../api/types'
-import { clearSession, setSession } from '../utils/authStorage'
+import { clearSession, hasValidSession, setSession } from '../utils/authStorage'
 import { setApiBaseUrl } from '../utils/endpoint'
 
 export interface SignInParams {
@@ -10,10 +10,50 @@ export interface SignInParams {
   password: string
 }
 
+// 共享内存态会话缓存，避免路由切换时重复请求 /api/v1/auth/me
+const currentUsername = ref<string | null>(null)
+const sessionVerified = ref(false)
+
 /**
- * 提供登录与退出认证流程的状态与操作方法。
+ * 重置内存中的当前用户信息与校验标记。
  *
- * @return 认证状态（loading、errorMessage）与 signIn、signOut 方法
+ * @return 无返回值
+ */
+export function resetAuthState(): void {
+  currentUsername.value = null
+  sessionVerified.value = false
+}
+
+/**
+ * 通过 /api/v1/auth/me 校验本地会话令牌是否依然有效。
+ *
+ * @return 会话有效返回 true，失效或未登录返回 false
+ */
+export async function verifySession(): Promise<boolean> {
+  if (!hasValidSession()) {
+    resetAuthState()
+    return false
+  }
+
+  if (sessionVerified.value && currentUsername.value) {
+    return true
+  }
+
+  try {
+    const user = await getCurrentUser()
+    currentUsername.value = user.username
+    sessionVerified.value = true
+    return true
+  } catch {
+    resetAuthState()
+    return false
+  }
+}
+
+/**
+ * 提供登录、退出与当前用户状态的认证流程封装。
+ *
+ * @return 认证状态（loading、errorMessage、currentUsername）与操作方法
  */
 export function useAuth() {
   const loading = ref(false)
@@ -39,6 +79,8 @@ export function useAuth() {
       )
       setApiBaseUrl(params.apiBaseUrl)
       setSession(response.token)
+      currentUsername.value = params.username
+      sessionVerified.value = true
       return true
     } catch (error) {
       if (error instanceof ApiError) {
@@ -66,12 +108,14 @@ export function useAuth() {
       // 服务端令牌已失效或网络异常时仍确保本地会话被清理
     } finally {
       clearSession()
+      resetAuthState()
     }
   }
 
   return {
     loading,
     errorMessage,
+    currentUsername,
     signIn,
     signOut,
   }
