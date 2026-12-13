@@ -10,6 +10,29 @@ export default {
   },
   devices: {
     title: 'Devices',
+    refresh: 'Refresh',
+    loading: 'Loading...',
+    empty: 'No devices registered',
+    count: '{count} registered',
+    columns: {
+      name: 'Name',
+      id: 'Device ID (Ed25519)',
+      actions: 'Actions',
+    },
+    actions: {
+      detail: 'Details',
+      remove: 'Remove',
+      confirmRemove: 'Confirm',
+      cancel: 'Cancel',
+      close: 'Close',
+    },
+    detail: {
+      title: 'Device Details',
+      loading: 'Loading device details...',
+      name: 'Name',
+      id: 'Public Key ID',
+      registeredAt: 'Registered At',
+    },
   },
   settings: {
     title: 'Settings',

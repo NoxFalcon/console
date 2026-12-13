@@ -10,6 +10,29 @@ export default {
   },
   devices: {
     title: '设备',
+    refresh: '刷新',
+    loading: '加载中...',
+    empty: '暂无已注册设备',
+    count: '{count} 台已注册',
+    columns: {
+      name: '名称',
+      id: '设备标识 (Ed25519)',
+      actions: '操作',
+    },
+    actions: {
+      detail: '详情',
+      remove: '移除',
+      confirmRemove: '确认移除',
+      cancel: '取消',
+      close: '关闭',
+    },
+    detail: {
+      title: '设备详情',
+      loading: '正在加载设备详情...',
+      name: '设备名称',
+      id: '公钥标识',
+      registeredAt: '注册时间',
+    },
   },
   settings: {
     title: '设置',
