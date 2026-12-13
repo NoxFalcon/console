@@ -38,6 +38,8 @@ export default {
       issuing: 'Generating...',
       title: 'One-time Enrollment Token',
       description: 'Shown only once. Use this token in talon to register a new device.',
+      deviceNameLabel: 'Device Name (Optional)',
+      deviceNamePlaceholder: 'e.g. workstation-01',
       commandLabel: 'Quick Command',
       expiresAt: 'Expires At',
       copy: 'Copy',

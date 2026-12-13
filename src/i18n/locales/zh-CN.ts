@@ -38,6 +38,8 @@ export default {
       issuing: '生成中...',
       title: '一次性设备注册码',
       description: '仅在签发时展示一次，请在过期前用于 talon 完成设备注册。',
+      deviceNameLabel: '设备名称（可选）',
+      deviceNamePlaceholder: '例如 workstation-01',
       commandLabel: '快捷指令',
       expiresAt: '过期时间',
       copy: '复制',

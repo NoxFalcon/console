@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { EnrollmentToken } from '../../../api/device'
+import TextField from '../../../components/ui/TextField.vue'
 import { getApiBaseUrl } from '../../../utils/endpoint'
 
 interface Props {
@@ -15,12 +16,28 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
+const deviceName = ref('')
 const copiedField = ref<'token' | 'command' | ''>('')
 let copyTimer: number | undefined
 
+/**
+ * 格式化命令参数值；包含空白或引号时使用双引号包裹并转义。
+ *
+ * @param value 原始参数值
+ * @return 可安全用于 CLI 拼接的参数文本
+ */
+function formatCliArg(value: string): string {
+  if (/[\s"']/.test(value)) {
+    return `"${value.replace(/"/g, '\\"')}"`
+  }
+  return value
+}
+
 const registerCommand = computed(() => {
   const baseUrl = getApiBaseUrl() || window.location.origin
-  return `talon register --token ${props.enrollment.token} --url ${baseUrl}`
+  const trimmedName = deviceName.value.trim()
+  const nameFlag = trimmedName ? ` --name ${formatCliArg(trimmedName)}` : ''
+  return `talon register --token ${props.enrollment.token} --url ${baseUrl}${nameFlag}`
 })
 
 /**
@@ -88,6 +105,16 @@ onBeforeUnmount(() => {
       <button type="button" class="copy-btn" @click="handleCopy('token', enrollment.token)">
         {{ copiedField === 'token' ? t('devices.token.copied') : t('devices.token.copy') }}
       </button>
+    </div>
+
+    <div class="name-field">
+      <TextField
+        id="enrollment-device-name"
+        v-model="deviceName"
+        :label="t('devices.token.deviceNameLabel')"
+        :placeholder="t('devices.token.deviceNamePlaceholder')"
+        mono
+      />
     </div>
 
     <div class="command-group">
@@ -166,7 +193,12 @@ onBeforeUnmount(() => {
   background-color: #fafafa;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.name-field {
+  max-width: 360px;
+  margin-bottom: 14px;
 }
 
 .command-group {
