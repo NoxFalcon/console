@@ -10,8 +10,15 @@ body {
   padding: 0;
   background-color: #fafafa;
   color: #111827;
-  font-family: 'MiSans VF', 'MiSans', 'Google Sans', -apple-system,
-    BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family:
+    'MiSans VF',
+    'MiSans',
+    'Google Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -21,8 +28,9 @@ body {
 code,
 pre,
 .mono {
-  font-family: 'MiSans VF', 'MiSans', 'Google Sans', ui-monospace,
-    SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family:
+    'MiSans VF', 'MiSans', 'Google Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
 }
 
 .tabular {
