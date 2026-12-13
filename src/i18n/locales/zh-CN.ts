@@ -7,6 +7,9 @@ export default {
     settings: '设置',
     logout: '退出登录',
   },
+  settings: {
+    title: '设置',
+  },
   auth: {
     login: {
       title: '登录控制台',

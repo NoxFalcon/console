@@ -7,6 +7,9 @@ export default {
     settings: 'Settings',
     logout: 'Sign out',
   },
+  settings: {
+    title: 'Settings',
+  },
   auth: {
     login: {
       title: 'Sign in',

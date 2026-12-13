@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import logoUrl from '../assets/logo.svg'
 import { setLocale, type SupportedLocale } from '../i18n'
 
@@ -21,8 +22,8 @@ const { t, locale } = useI18n()
 const nextLocale = computed<SupportedLocale>(() => (locale.value === 'zh-CN' ? 'en-US' : 'zh-CN'))
 
 const navItems = computed(() => [
-  { key: 'overview' as const, label: t('nav.overview') },
-  { key: 'settings' as const, label: t('nav.settings') },
+  { key: 'overview' as const, to: { name: 'home' }, label: t('nav.overview') },
+  { key: 'settings' as const, to: { name: 'settings' }, label: t('nav.settings') },
 ])
 
 /**
@@ -55,16 +56,15 @@ function handleLogout(): void {
           </div>
 
           <nav class="nav" aria-label="Primary">
-            <a
+            <RouterLink
               v-for="item in navItems"
               :key="item.key"
-              href="#"
+              :to="item.to"
               class="nav-link"
               :class="{ 'is-active': item.key === activeNav }"
-              @click.prevent
             >
               {{ item.label }}
-            </a>
+            </RouterLink>
           </nav>
         </div>
 
