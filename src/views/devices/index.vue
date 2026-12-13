@@ -3,17 +3,20 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
+  createEnrollmentToken,
   deleteDevice,
   getDevice,
   listDevices,
   type DeviceDetail,
   type DeviceSummary,
+  type EnrollmentToken,
 } from '../../api/device'
 import { ApiError } from '../../api/types'
 import { useAuth } from '../../composables/useAuth'
 import ConsoleLayout from '../../layouts/ConsoleLayout.vue'
 import DeviceDetailCard from './components/DeviceDetailCard.vue'
 import DeviceListCard from './components/DeviceListCard.vue'
+import EnrollmentTokenCard from './components/EnrollmentTokenCard.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -21,12 +24,15 @@ const { signOut } = useAuth()
 
 const devices = ref<DeviceSummary[]>([])
 const loadingList = ref(false)
-const listError = ref('')
+const pageError = ref('')
 
 const selectedId = ref('')
 const selectedDevice = ref<DeviceDetail | null>(null)
 const loadingDetail = ref(false)
 const removingId = ref('')
+
+const issuingToken = ref(false)
+const enrollmentToken = ref<EnrollmentToken | null>(null)
 
 /**
  * 退出当前登录会话并返回登录页。
@@ -45,18 +51,40 @@ async function handleLogout(): Promise<void> {
  */
 async function loadDevices(): Promise<void> {
   loadingList.value = true
-  listError.value = ''
+  pageError.value = ''
 
   try {
     devices.value = (await listDevices()) ?? []
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
-      listError.value = error.message
+      pageError.value = error.message
     } else {
-      listError.value = 'Failed to load devices'
+      pageError.value = 'Failed to load devices'
     }
   } finally {
     loadingList.value = false
+  }
+}
+
+/**
+ * 签发短期有效的一次性设备注册码。
+ *
+ * @return 无返回值
+ */
+async function handleIssueToken(): Promise<void> {
+  issuingToken.value = true
+  pageError.value = ''
+
+  try {
+    enrollmentToken.value = await createEnrollmentToken()
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      pageError.value = error.message
+    } else {
+      pageError.value = 'Failed to issue enrollment token'
+    }
+  } finally {
+    issuingToken.value = false
   }
 }
 
@@ -69,16 +97,16 @@ async function loadDevices(): Promise<void> {
 async function handleSelectDevice(id: string): Promise<void> {
   selectedId.value = id
   loadingDetail.value = true
-  listError.value = ''
+  pageError.value = ''
 
   try {
     selectedDevice.value = await getDevice(id)
   } catch (error) {
     selectedDevice.value = null
     if (error instanceof ApiError || error instanceof Error) {
-      listError.value = error.message
+      pageError.value = error.message
     } else {
-      listError.value = 'Failed to load device details'
+      pageError.value = 'Failed to load device details'
     }
   } finally {
     loadingDetail.value = false
@@ -93,7 +121,7 @@ async function handleSelectDevice(id: string): Promise<void> {
  */
 async function handleRemoveDevice(id: string): Promise<void> {
   removingId.value = id
-  listError.value = ''
+  pageError.value = ''
 
   try {
     await deleteDevice(id)
@@ -103,9 +131,9 @@ async function handleRemoveDevice(id: string): Promise<void> {
     await loadDevices()
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
-      listError.value = error.message
+      pageError.value = error.message
     } else {
-      listError.value = 'Failed to remove device'
+      pageError.value = 'Failed to remove device'
     }
   } finally {
     removingId.value = ''
@@ -120,6 +148,15 @@ async function handleRemoveDevice(id: string): Promise<void> {
 function handleCloseDetail(): void {
   selectedId.value = ''
   selectedDevice.value = null
+}
+
+/**
+ * 关闭一次性注册码展示卡片。
+ *
+ * @return 无返回值
+ */
+function handleCloseToken(): void {
+  enrollmentToken.value = null
 }
 
 onMounted(() => {
@@ -137,14 +174,25 @@ onMounted(() => {
         </span>
       </div>
 
-      <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadDevices">
-        {{ t('devices.refresh') }}
-      </button>
+      <div class="header-actions">
+        <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadDevices">
+          {{ t('devices.refresh') }}
+        </button>
+        <button type="button" class="issue-btn" :disabled="issuingToken" @click="handleIssueToken">
+          {{ issuingToken ? t('devices.token.issuing') : t('devices.token.issue') }}
+        </button>
+      </div>
     </header>
 
-    <p v-if="listError" class="page-error" role="alert">
-      {{ listError }}
+    <p v-if="pageError" class="page-error" role="alert">
+      {{ pageError }}
     </p>
+
+    <EnrollmentTokenCard
+      v-if="enrollmentToken"
+      :enrollment="enrollmentToken"
+      @close="handleCloseToken"
+    />
 
     <div class="devices-content" :class="{ 'has-detail': Boolean(selectedId) }">
       <DeviceListCard
@@ -198,6 +246,12 @@ onMounted(() => {
   color: #6b7280;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .refresh-btn {
   height: 32px;
   padding: 0 12px;
@@ -218,7 +272,25 @@ onMounted(() => {
   border-color: #d1d5db;
 }
 
-.refresh-btn:disabled {
+.issue-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffffff;
+  background-color: #2563eb;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.issue-btn:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.refresh-btn:disabled,
+.issue-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

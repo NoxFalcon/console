@@ -33,6 +33,16 @@ export default {
       id: 'Public Key ID',
       registeredAt: 'Registered At',
     },
+    token: {
+      issue: 'Add Device',
+      issuing: 'Generating...',
+      title: 'One-time Enrollment Token',
+      description: 'Shown only once. Use this token in talon to register a new device.',
+      commandLabel: 'Quick Command',
+      expiresAt: 'Expires At',
+      copy: 'Copy',
+      copied: 'Copied',
+    },
   },
   settings: {
     title: 'Settings',
