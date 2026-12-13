@@ -2,6 +2,11 @@ export default {
   app: {
     name: 'NoxFalcon Console',
   },
+  nav: {
+    overview: 'Overview',
+    settings: 'Settings',
+    logout: 'Sign out',
+  },
   auth: {
     login: {
       title: 'Sign in',

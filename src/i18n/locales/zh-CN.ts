@@ -2,6 +2,11 @@ export default {
   app: {
     name: 'NoxFalcon Console',
   },
+  nav: {
+    overview: '概览',
+    settings: '设置',
+    logout: '退出登录',
+  },
   auth: {
     login: {
       title: '登录控制台',
