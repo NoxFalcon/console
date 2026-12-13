@@ -8,4 +8,13 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [vue()],
+  server: {
+    proxy: {
+      // 开发环境将 /api 请求转发至本地后端控制平面
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    },
+  },
 })
