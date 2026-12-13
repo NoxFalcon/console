@@ -4,8 +4,12 @@ export default {
   },
   nav: {
     overview: '概览',
+    devices: '设备',
     settings: '设置',
     logout: '退出登录',
+  },
+  devices: {
+    title: '设备',
   },
   settings: {
     title: '设置',

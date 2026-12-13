@@ -6,7 +6,7 @@ import logoUrl from '../assets/logo.svg'
 import { setLocale, type SupportedLocale } from '../i18n'
 
 interface Props {
-  activeNav?: 'overview' | 'settings'
+  activeNav?: 'overview' | 'devices' | 'settings'
 }
 
 withDefaults(defineProps<Props>(), {
@@ -23,6 +23,7 @@ const nextLocale = computed<SupportedLocale>(() => (locale.value === 'zh-CN' ? '
 
 const navItems = computed(() => [
   { key: 'overview' as const, to: { name: 'home' }, label: t('nav.overview') },
+  { key: 'devices' as const, to: { name: 'devices' }, label: t('nav.devices') },
   { key: 'settings' as const, to: { name: 'settings' }, label: t('nav.settings') },
 ])
 

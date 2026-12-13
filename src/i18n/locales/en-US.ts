@@ -4,8 +4,12 @@ export default {
   },
   nav: {
     overview: 'Overview',
+    devices: 'Devices',
     settings: 'Settings',
     logout: 'Sign out',
+  },
+  devices: {
+    title: 'Devices',
   },
   settings: {
     title: 'Settings',
