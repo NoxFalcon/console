@@ -1,0 +1,13 @@
+<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .nf-wing { fill: #111827; }
+    .nf-talon { fill: #2563eb; }
+    @media (prefers-color-scheme: dark) {
+      .nf-wing { fill: #f9fafb; }
+      .nf-talon { fill: #3b82f6; }
+    }
+  </style>
+  <path class="nf-wing" d="M4 26V8L10 4V22L4 26Z"/>
+  <path class="nf-wing" d="M22 28V10L28 6V24L22 28Z"/>
+  <path class="nf-talon" d="M12 6L20 20V26L12 12V6Z"/>
+</svg>
