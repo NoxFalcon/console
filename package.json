@@ -6,10 +6,15 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format": "prettier --write src/",
+    "format:check": "prettier --check src/"
   },
   "dependencies": {
-    "vue": "^3.5.46"
+    "axios": "^1.22.0",
+    "vue": "^3.5.46",
+    "vue-i18n": "^11.5.0",
+    "vue-router": "^5.7.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -18,6 +23,7 @@
     "@vitejs/devtools-vite": "^0.8.3",
     "@vitejs/plugin-vue": "^6.0.11",
     "@vue/tsconfig": "^0.9.1",
+    "prettier": "^3.10.2",
     "typescript": "~6.0.3",
     "vite": "^8.4.0",
     "vue-tsc": "^3.3.14"
