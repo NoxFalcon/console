@@ -9,6 +9,21 @@ export default {
   },
   settings: {
     title: '设置',
+    credentials: {
+      title: '账户凭据',
+      description: '按需更新用户名或密码（留空则保持不变），保存后所有既有会话将失效。',
+      currentPasswordLabel: '当前密码',
+      currentPasswordPlaceholder: '输入当前密码',
+      newUsernameLabel: '新用户名',
+      newUsernamePlaceholder: '留空则保持不变',
+      newPasswordLabel: '新密码',
+      newPasswordPlaceholder: '至少 8 位，留空则保持不变',
+      submit: '保存更改',
+      submitting: '保存中...',
+      currentPasswordRequired: '请输入当前密码',
+      atLeastOneRequired: '新用户名与新密码不能同时为空',
+      passwordTooShort: '新密码长度不能少于 8 位',
+    },
   },
   auth: {
     login: {

@@ -9,6 +9,22 @@ export default {
   },
   settings: {
     title: 'Settings',
+    credentials: {
+      title: 'Account Credentials',
+      description:
+        'Update your username or password (leave blank to keep unchanged). Saving invalidates all active sessions.',
+      currentPasswordLabel: 'Current Password',
+      currentPasswordPlaceholder: 'Enter current password',
+      newUsernameLabel: 'New Username',
+      newUsernamePlaceholder: 'Leave blank to keep unchanged',
+      newPasswordLabel: 'New Password',
+      newPasswordPlaceholder: 'At least 8 characters, or leave blank',
+      submit: 'Save Changes',
+      submitting: 'Saving...',
+      currentPasswordRequired: 'Current password is required',
+      atLeastOneRequired: 'Provide a new username or a new password',
+      passwordTooShort: 'New password must be at least 8 characters',
+    },
   },
   auth: {
     login: {
