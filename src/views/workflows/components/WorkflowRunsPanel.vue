@@ -304,6 +304,11 @@ function applyLiveEvent(event: WorkflowRunEvent): void {
         error: event.error ?? null,
         finishedAt: event.finishedAt ?? runDetail.value.finishedAt,
       }
+      if (runDetail.value.nodes.some((node) => isActiveStatus(node.status))) {
+        void selectRun(event.runId, true)
+      }
+    } else if (selectedRunId.value === event.runId) {
+      void selectRun(event.runId, true)
     }
     return
   }
