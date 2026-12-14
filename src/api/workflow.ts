@@ -25,6 +25,13 @@ export interface WorkflowEdge {
   targetHandle?: string | null
 }
 
+export interface WorkflowRecentRunItem {
+  runId: string
+  status: string
+  startedAt: number
+  finishedAt: number | null
+}
+
 export interface WorkflowSummary {
   id: string
   name: string
@@ -34,6 +41,7 @@ export interface WorkflowSummary {
   triggerTypes: string[]
   lastRunStatus: string | null
   lastRunAt: number | null
+  recentRuns?: WorkflowRecentRunItem[]
   updatedAt: number
 }
 

@@ -25,8 +25,8 @@ const { t } = useI18n()
 const route = useRoute()
 
 const workflowId = computed(() => String(route.params.id ?? ''))
-const activeTab = ref<'editor' | 'runs'>('editor')
-const latestRunId = ref('')
+const activeTab = ref<'editor' | 'runs'>(route.query.tab === 'runs' ? 'runs' : 'editor')
+const latestRunId = ref(typeof route.query.runId === 'string' ? route.query.runId : '')
 const latestRunEvent = ref<WorkflowRunEvent | null>(null)
 const liveNodeStatuses = ref<Record<string, string>>({})
 const loading = ref(false)
@@ -384,6 +384,18 @@ watch(workflowId, () => {
   void loadEditorData()
   reconnectEventStream()
 })
+
+watch(
+  () => [route.query.tab, route.query.runId],
+  ([tab, runId]) => {
+    if (tab === 'runs') {
+      activeTab.value = 'runs'
+    }
+    if (typeof runId === 'string' && runId.length > 0) {
+      latestRunId.value = runId
+    }
+  },
+)
 
 onMounted(() => {
   void loadEditorData()

@@ -10,6 +10,7 @@ import {
   type GlobalWorkflowRunSummary,
   type WorkflowSummary,
 } from '../../api/workflow'
+import BuildHistoryBars from '../workflows/components/BuildHistoryBars.vue'
 
 const { t, locale } = useI18n()
 
@@ -235,13 +236,21 @@ onMounted(() => {
               <RouterLink :to="{ name: 'workflow-editor', params: { id: wf.id } }" class="row-link">
                 {{ wf.name }}
               </RouterLink>
-              <span class="wf-pill" :class="{ 'is-active': wf.active }">
-                {{
-                  wf.active
-                    ? t('workflows.activeState.enabled')
-                    : t('workflows.activeState.disabled')
-                }}
-              </span>
+              <div class="wf-overview-right">
+                <BuildHistoryBars
+                  :workflow-id="wf.id"
+                  :runs="wf.recentRuns ?? []"
+                  :max-bars="10"
+                  compact
+                />
+                <span class="wf-pill" :class="{ 'is-active': wf.active }">
+                  {{
+                    wf.active
+                      ? t('workflows.activeState.enabled')
+                      : t('workflows.activeState.disabled')
+                  }}
+                </span>
+              </div>
             </li>
           </ul>
         </section>
@@ -490,6 +499,13 @@ onMounted(() => {
 
 .compact-item:last-child {
   border-bottom: none;
+}
+
+.wf-overview-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .wf-pill {

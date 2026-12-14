@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { WorkflowSummary } from '../../../api/workflow'
+import BuildHistoryBars from './BuildHistoryBars.vue'
 
 interface Props {
   workflows: WorkflowSummary[]
@@ -105,14 +106,7 @@ function handleConfirmRemove(id: string): void {
               </button>
             </td>
             <td class="cell-meta">
-              <span
-                v-if="workflow.lastRunStatus"
-                class="run-badge mono"
-                :class="`is-${workflow.lastRunStatus.toLowerCase()}`"
-              >
-                {{ workflow.lastRunStatus }}
-              </span>
-              <span v-else>—</span>
+              <BuildHistoryBars :workflow-id="workflow.id" :runs="workflow.recentRuns ?? []" />
             </td>
             <td class="cell-time mono tabular">{{ formatTimestamp(workflow.updatedAt) }}</td>
             <td class="col-actions">
