@@ -1,0 +1,485 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { RouterLink, useRoute } from 'vue-router'
+import { listDevices, type DeviceSummary } from '../../api/device'
+import { ApiError } from '../../api/types'
+import {
+  getWorkflow,
+  triggerWorkflowRun,
+  updateWorkflow,
+  type WorkflowEdge,
+  type WorkflowNode,
+} from '../../api/workflow'
+import logoUrl from '../../assets/logo.svg'
+import WorkflowCanvas from './components/WorkflowCanvas.vue'
+import WorkflowNodeInspector from './components/WorkflowNodeInspector.vue'
+
+const { t } = useI18n()
+const route = useRoute()
+
+const workflowId = computed(() => String(route.params.id ?? ''))
+const loading = ref(false)
+const saving = ref(false)
+const triggering = ref(false)
+const errorMessage = ref('')
+const statusNotice = ref('')
+
+const name = ref('')
+const description = ref<string | null>(null)
+const nodes = ref<WorkflowNode[]>([])
+const edges = ref<WorkflowEdge[]>([])
+const selectedNodeId = ref('')
+const editingNodeId = ref('')
+const devices = ref<DeviceSummary[]>([])
+
+const editingNode = computed(
+  () => nodes.value.find((item) => item.id === editingNodeId.value) ?? null,
+)
+
+/**
+ * 加载工作流定义与已注册设备列表。
+ *
+ * @return 无返回值
+ */
+async function loadEditorData(): Promise<void> {
+  if (!workflowId.value) {
+    return
+  }
+
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    const [workflow, deviceList] = await Promise.all([
+      getWorkflow(workflowId.value),
+      listDevices().catch(() => [] as DeviceSummary[]),
+    ])
+    name.value = workflow.name
+    description.value = workflow.description
+    nodes.value = workflow.nodes ?? []
+    edges.value = workflow.edges ?? []
+    devices.value = deviceList ?? []
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = 'Failed to load workflow'
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+/**
+ * 向画布追加一个默认 shell 节点并弹出配置窗口。
+ *
+ * @return 无返回值
+ */
+function handleAddNode(): void {
+  const index = nodes.value.length + 1
+  const id = `node-${Date.now().toString(36)}-${index}`
+  const newNode: WorkflowNode = {
+    id,
+    type: 'device.shell',
+    typeVersion: 1,
+    label: `Step ${index}`,
+    disabled: false,
+    position: {
+      x: 64 + ((index - 1) % 4) * 260,
+      y: 96 + Math.floor((index - 1) / 4) * 130,
+    },
+    config: {},
+  }
+  nodes.value = [...nodes.value, newNode]
+  selectedNodeId.value = id
+  editingNodeId.value = id
+}
+
+/**
+ * 打开指定节点的配置弹窗。
+ *
+ * @param nodeId 节点标识
+ * @return 无返回值
+ */
+function handleOpenNode(nodeId: string): void {
+  selectedNodeId.value = nodeId
+  editingNodeId.value = nodeId
+}
+
+/**
+ * 更新被拖拽节点的画布坐标。
+ *
+ * @param payload 节点 ID 与新坐标
+ * @return 无返回值
+ */
+function handleMoveNode(payload: { id: string; x: number; y: number }): void {
+  nodes.value = nodes.value.map((node) =>
+    node.id === payload.id ? { ...node, position: { x: payload.x, y: payload.y } } : node,
+  )
+}
+
+/**
+ * 新增节点连线（忽略重复连线）。
+ *
+ * @param payload 源节点与目标节点 ID
+ * @return 无返回值
+ */
+function handleConnect(payload: { source: string; target: string }): void {
+  const exists = edges.value.some(
+    (edge) => edge.source === payload.source && edge.target === payload.target,
+  )
+  if (exists) {
+    return
+  }
+
+  edges.value = [
+    ...edges.value,
+    {
+      id: `edge-${payload.source}-${payload.target}`,
+      source: payload.source,
+      target: payload.target,
+      sourceHandle: 'default',
+      targetHandle: 'default',
+    },
+  ]
+}
+
+/**
+ * 移除指定连线。
+ *
+ * @param edgeId 连线标识
+ * @return 无返回值
+ */
+function handleRemoveEdge(edgeId: string): void {
+  edges.value = edges.value.filter((edge) => edge.id !== edgeId)
+}
+
+/**
+ * 更新选中节点的配置信息。
+ *
+ * @param updated 修改后的节点对象
+ * @return 无返回值
+ */
+function handleUpdateNode(updated: WorkflowNode): void {
+  nodes.value = nodes.value.map((node) => (node.id === updated.id ? updated : node))
+}
+
+/**
+ * 删除指定节点及其关联的所有连线。
+ *
+ * @param nodeId 节点标识
+ * @return 无返回值
+ */
+function handleDeleteNode(nodeId: string): void {
+  nodes.value = nodes.value.filter((node) => node.id !== nodeId)
+  edges.value = edges.value.filter((edge) => edge.source !== nodeId && edge.target !== nodeId)
+  if (selectedNodeId.value === nodeId) {
+    selectedNodeId.value = ''
+  }
+  if (editingNodeId.value === nodeId) {
+    editingNodeId.value = ''
+  }
+}
+
+/**
+ * 保存当前工作流名称、节点与连线定义。
+ *
+ * @return 无返回值
+ */
+async function handleSave(): Promise<void> {
+  if (!workflowId.value) {
+    return
+  }
+
+  saving.value = true
+  errorMessage.value = ''
+  statusNotice.value = ''
+
+  try {
+    const saved = await updateWorkflow(workflowId.value, {
+      name: name.value.trim() || t('workflows.untitled'),
+      description: description.value,
+      nodes: nodes.value,
+      edges: edges.value,
+    })
+    name.value = saved.name
+    statusNotice.value = t('workflows.editor.savedNotice')
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = 'Failed to save workflow'
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+/**
+ * 触发当前工作流运行。
+ *
+ * @return 无返回值
+ */
+async function handleTriggerRun(): Promise<void> {
+  if (!workflowId.value) {
+    return
+  }
+
+  triggering.value = true
+  errorMessage.value = ''
+  statusNotice.value = ''
+
+  try {
+    const run = await triggerWorkflowRun(workflowId.value)
+    statusNotice.value = t('workflows.triggeredNotice', {
+      runId: run.runId,
+      status: run.status,
+    })
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = 'Failed to trigger workflow'
+    }
+  } finally {
+    triggering.value = false
+  }
+}
+
+onMounted(() => {
+  void loadEditorData()
+})
+</script>
+
+<template>
+  <div class="editor-fullscreen">
+    <header class="editor-topbar">
+      <div class="topbar-left">
+        <RouterLink :to="{ name: 'workflows' }" class="back-link">
+          <img :src="logoUrl" alt="" class="brand-logo" />
+          <span>← {{ t('workflows.editor.back') }}</span>
+        </RouterLink>
+
+        <span class="topbar-divider" aria-hidden="true" />
+
+        <input
+          v-model="name"
+          type="text"
+          class="title-input"
+          :disabled="loading"
+          :placeholder="t('workflows.untitled')"
+        />
+      </div>
+
+      <div class="topbar-right">
+        <span v-if="statusNotice" class="status-pill mono" role="status">
+          {{ statusNotice }}
+        </span>
+        <span v-if="errorMessage" class="error-pill" role="alert">
+          {{ errorMessage }}
+        </span>
+
+        <button type="button" class="action-btn" :disabled="loading || saving" @click="handleSave">
+          {{ saving ? t('workflows.editor.saving') : t('workflows.editor.save') }}
+        </button>
+        <button
+          type="button"
+          class="run-btn"
+          :disabled="loading || triggering"
+          @click="handleTriggerRun"
+        >
+          {{ triggering ? t('workflows.actions.running') : t('workflows.actions.run') }}
+        </button>
+      </div>
+    </header>
+
+    <main class="editor-body">
+      <div v-if="loading" class="loading-box">
+        {{ t('workflows.editor.loading') }}
+      </div>
+
+      <WorkflowCanvas
+        v-else
+        :nodes="nodes"
+        :edges="edges"
+        :selected-node-id="selectedNodeId"
+        @add-node="handleAddNode"
+        @select-node="selectedNodeId = $event"
+        @open-node="handleOpenNode"
+        @move-node="handleMoveNode"
+        @connect="handleConnect"
+        @remove-edge="handleRemoveEdge"
+      />
+    </main>
+
+    <WorkflowNodeInspector
+      v-if="editingNode"
+      :node="editingNode"
+      :devices="devices"
+      @update="handleUpdateNode"
+      @delete="handleDeleteNode"
+      @close="editingNodeId = ''"
+    />
+  </div>
+</template>
+
+<style scoped>
+.editor-fullscreen {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #fafafa;
+  overflow: hidden;
+}
+
+.editor-topbar {
+  height: 52px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4b5563;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.back-link:hover {
+  color: #111827;
+}
+
+.brand-logo {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 18px;
+  background-color: #e5e7eb;
+  flex-shrink: 0;
+}
+
+.title-input {
+  max-width: 320px;
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: #111827;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.title-input:hover:not(:disabled) {
+  border-color: #e5e7eb;
+}
+
+.title-input:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: #2563eb;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.status-pill {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #059669;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 6px;
+}
+
+.error-pill {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #dc2626;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+}
+
+.action-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.action-btn:hover:not(:disabled) {
+  color: #111827;
+  border-color: #d1d5db;
+}
+
+.run-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffffff;
+  background-color: #2563eb;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.run-btn:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.action-btn:disabled,
+.run-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.loading-box {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #6b7280;
+}
+</style>

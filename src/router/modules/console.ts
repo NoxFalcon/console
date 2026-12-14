@@ -4,6 +4,7 @@ import DeviceDetailPage from '../../views/devices/detail.vue'
 import DevicesPage from '../../views/devices/index.vue'
 import HomePage from '../../views/home/index.vue'
 import SettingsPage from '../../views/settings/index.vue'
+import WorkflowEditorPage from '../../views/workflows/editor.vue'
 import WorkflowsPage from '../../views/workflows/index.vue'
 
 export const consoleRoutes: RouteRecordRaw[] = [
@@ -43,5 +44,11 @@ export const consoleRoutes: RouteRecordRaw[] = [
         meta: { nav: 'settings' },
       },
     ],
+  },
+  {
+    path: '/workflows/:id',
+    name: 'workflow-editor',
+    component: WorkflowEditorPage,
+    meta: { requiresAuth: true },
   },
 ]

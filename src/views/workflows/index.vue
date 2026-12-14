@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { ApiError } from '../../api/types'
 import {
   createWorkflow,
@@ -12,6 +13,7 @@ import {
 import WorkflowListCard from './components/WorkflowListCard.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 
 const workflows = ref<WorkflowSummary[]>([])
 const loadingList = ref(false)
@@ -45,7 +47,7 @@ async function loadWorkflows(): Promise<void> {
 }
 
 /**
- * 直接创建默认空白工作流并刷新列表（参考 n8n 快速新建流）。
+ * 直接创建默认空白工作流并跳转至编排编辑器（参考 n8n 快速新建流）。
  *
  * @return 无返回值
  */
@@ -54,13 +56,13 @@ async function handleCreateWorkflow(): Promise<void> {
   pageError.value = ''
 
   try {
-    await createWorkflow({
+    const created = await createWorkflow({
       name: t('workflows.untitled'),
       description: null,
       nodes: [],
       edges: [],
     })
-    await loadWorkflows()
+    await router.push({ name: 'workflow-editor', params: { id: created.id } })
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
       pageError.value = error.message

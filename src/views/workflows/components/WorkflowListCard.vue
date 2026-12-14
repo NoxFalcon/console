@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import type { WorkflowSummary } from '../../../api/workflow'
 
 interface Props {
@@ -75,11 +76,24 @@ function handleConfirmRemove(id: string): void {
         </thead>
         <tbody>
           <tr v-for="workflow in workflows" :key="workflow.id">
-            <td class="cell-name">{{ workflow.name }}</td>
+            <td class="cell-name">
+              <RouterLink
+                :to="{ name: 'workflow-editor', params: { id: workflow.id } }"
+                class="name-link"
+              >
+                {{ workflow.name }}
+              </RouterLink>
+            </td>
             <td class="cell-desc">{{ workflow.description || '—' }}</td>
             <td class="cell-time mono tabular">{{ formatTimestamp(workflow.updatedAt) }}</td>
             <td class="col-actions">
               <div class="row-actions">
+                <RouterLink
+                  :to="{ name: 'workflow-editor', params: { id: workflow.id } }"
+                  class="link-btn"
+                >
+                  {{ t('workflows.actions.edit') }}
+                </RouterLink>
                 <button
                   type="button"
                   class="link-btn"
@@ -179,6 +193,15 @@ function handleConfirmRemove(id: string): void {
   color: #111827;
 }
 
+.name-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.name-link:hover {
+  color: #2563eb;
+}
+
 .cell-desc {
   color: #4b5563;
 }
@@ -208,6 +231,7 @@ function handleConfirmRemove(id: string): void {
   color: #2563eb;
   background: transparent;
   border: none;
+  text-decoration: none;
   cursor: pointer;
 }
 
