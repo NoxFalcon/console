@@ -23,19 +23,6 @@ const { t } = useI18n()
 const pendingRemoveId = ref('')
 
 /**
- * 截断展示过长的 Base64URL 公钥标识，保留首尾字符便于辨识。
- *
- * @param id 完整设备公钥标识
- * @return 截断后的展示文本
- */
-function formatShortId(id: string): string {
-  if (id.length <= 24) {
-    return id
-  }
-  return `${id.slice(0, 12)}...${id.slice(-8)}`
-}
-
-/**
  * 触发行内移除二次确认状态。
  *
  * @param id 目标设备唯一标识
@@ -81,16 +68,19 @@ function handleCancelRemove(): void {
         <thead>
           <tr>
             <th>{{ t('devices.columns.name') }}</th>
-            <th>{{ t('devices.columns.id') }}</th>
             <th>{{ t('devices.columns.status') }}</th>
             <th class="col-actions">{{ t('devices.columns.actions') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="device in devices" :key="device.id">
-            <td class="cell-name">{{ device.name }}</td>
-            <td class="cell-id mono" :title="device.id">
-              {{ formatShortId(device.id) }}
+            <td class="cell-name">
+              <RouterLink
+                :to="{ name: 'device-detail', params: { id: device.id } }"
+                class="name-link"
+              >
+                {{ device.name }}
+              </RouterLink>
             </td>
             <td>
               <span class="status-cell">
@@ -195,9 +185,13 @@ function handleCancelRemove(): void {
   color: #111827;
 }
 
-.cell-id {
-  font-size: 12px;
-  color: #4b5563;
+.name-link {
+  color: #111827;
+  text-decoration: none;
+}
+
+.name-link:hover {
+  color: #2563eb;
 }
 
 .status-cell {

@@ -73,9 +73,7 @@ function handleConfirmRemove(id: string): void {
           <tr>
             <th>{{ t('workflows.columns.name') }}</th>
             <th>{{ t('workflows.columns.active') }}</th>
-            <th>{{ t('workflows.columns.nodes') }}</th>
             <th>{{ t('workflows.columns.lastRun') }}</th>
-            <th>{{ t('workflows.columns.description') }}</th>
             <th>{{ t('workflows.columns.updatedAt') }}</th>
             <th class="col-actions">{{ t('workflows.columns.actions') }}</th>
           </tr>
@@ -106,7 +104,6 @@ function handleConfirmRemove(id: string): void {
                 }}
               </button>
             </td>
-            <td class="cell-meta mono tabular">{{ workflow.nodeCount }}</td>
             <td class="cell-meta">
               <span
                 v-if="workflow.lastRunStatus"
@@ -117,7 +114,6 @@ function handleConfirmRemove(id: string): void {
               </span>
               <span v-else>—</span>
             </td>
-            <td class="cell-desc">{{ workflow.description || '—' }}</td>
             <td class="cell-time mono tabular">{{ formatTimestamp(workflow.updatedAt) }}</td>
             <td class="col-actions">
               <div class="row-actions">
@@ -233,10 +229,6 @@ function handleConfirmRemove(id: string): void {
 
 .name-link:hover {
   color: #2563eb;
-}
-
-.cell-desc {
-  color: #4b5563;
 }
 
 .cell-time {
