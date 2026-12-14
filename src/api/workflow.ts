@@ -79,7 +79,7 @@ export interface WorkflowRunDetail {
   nodes: WorkflowNodeRun[]
 }
 
-export type WorkflowRunEventType = 'RUN_STARTED' | 'NODE_UPDATED' | 'RUN_COMPLETED'
+export type WorkflowRunEventType = 'RUN_STARTED' | 'NODE_UPDATED' | 'NODE_OUTPUT' | 'RUN_COMPLETED'
 
 export interface WorkflowRunEvent {
   type: WorkflowRunEventType
@@ -90,6 +90,9 @@ export interface WorkflowRunEvent {
   nodeType?: string | null
   taskId?: string | null
   output?: Record<string, unknown> | null
+  stream?: string | null
+  chunk?: string | null
+  seq?: number | null
   error?: string | null
   startedAt?: number | null
   finishedAt?: number | null

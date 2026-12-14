@@ -308,6 +308,40 @@ function applyLiveEvent(event: WorkflowRunEvent): void {
     return
   }
 
+  if (
+    event.type === 'NODE_OUTPUT' &&
+    event.nodeId &&
+    event.chunk &&
+    runDetail.value?.runId === event.runId
+  ) {
+    const existingIndex = runDetail.value.nodes.findIndex((item) => item.nodeId === event.nodeId)
+    if (existingIndex < 0) {
+      return
+    }
+    const current = runDetail.value.nodes[existingIndex]
+    const currentOutput = { ...(current.output ?? {}) }
+    const streamKey = event.stream === 'stderr' ? 'stderr' : 'stdout'
+    const previous = typeof currentOutput[streamKey] === 'string' ? currentOutput[streamKey] : ''
+    currentOutput[streamKey] = `${previous}${event.chunk}`
+
+    const nextNodes = [...runDetail.value.nodes]
+    nextNodes[existingIndex] = {
+      ...current,
+      output: currentOutput,
+    }
+    runDetail.value = {
+      ...runDetail.value,
+      nodes: nextNodes,
+    }
+
+    if (!expandedNodes.value.has(event.nodeId)) {
+      const nextExpanded = new Set(expandedNodes.value)
+      nextExpanded.add(event.nodeId)
+      expandedNodes.value = nextExpanded
+    }
+    return
+  }
+
   if (event.type === 'NODE_UPDATED' && event.nodeId && runDetail.value?.runId === event.runId) {
     const existingIndex = runDetail.value.nodes.findIndex((item) => item.nodeId === event.nodeId)
     const updatedNode: WorkflowNodeRun = {
