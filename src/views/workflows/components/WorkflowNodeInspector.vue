@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DeviceSummary } from '../../../api/device'
-import type { WorkflowNode } from '../../../api/workflow'
+import type { WorkflowNode, WorkflowNodeTypeDescriptor } from '../../../api/workflow'
 import TextField from '../../../components/ui/TextField.vue'
 
 interface Props {
   node: WorkflowNode
   devices: DeviceSummary[]
+  nodeTypes?: WorkflowNodeTypeDescriptor[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  nodeTypes: () => [],
+})
 
 const emit = defineEmits<{
   update: [node: WorkflowNode]
@@ -18,6 +22,26 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const nodeDescriptor = computed(
+  () => props.nodeTypes.find((item) => item.type === props.node.type) ?? null,
+)
+
+function propertyDescription(name: string): string {
+  return nodeDescriptor.value?.properties.find((item) => item.name === name)?.description ?? ''
+}
+
+function handleNumberConfigChange(key: string, value: string): void {
+  const trimmed = value.trim()
+  const parsed = Number(trimmed)
+  emit('update', {
+    ...props.node,
+    config: {
+      ...props.node.config,
+      [key]: trimmed && Number.isFinite(parsed) ? parsed : undefined,
+    },
+  })
+}
 
 /**
  * 更新节点标题。
@@ -172,7 +196,9 @@ function readTimeoutText(): string {
     <section class="inspector-modal" role="dialog" aria-modal="true" aria-label="Node Inspector">
       <header class="inspector-head">
         <div class="head-left">
-          <h2 class="inspector-title">{{ t('workflows.editor.inspector.title') }}</h2>
+          <h2 class="inspector-title">
+            {{ nodeDescriptor?.displayName || t('workflows.editor.inspector.title') }}
+          </h2>
           <span class="inspector-type mono">{{ node.type }}</span>
         </div>
 
@@ -182,6 +208,9 @@ function readTimeoutText(): string {
       </header>
 
       <div class="inspector-body">
+        <p v-if="nodeDescriptor?.description" class="inspector-desc">
+          {{ nodeDescriptor.description }}
+        </p>
         <TextField
           id="inspector-node-label"
           :model-value="node.label"
@@ -219,6 +248,9 @@ function readTimeoutText(): string {
               :placeholder="t('workflows.editor.inspector.scriptPlaceholder')"
               @input="handleScriptChange"
             />
+            <p v-if="propertyDescription('script')" class="field-hint">
+              {{ propertyDescription('script') }}
+            </p>
           </div>
 
           <TextField
@@ -289,6 +321,49 @@ function readTimeoutText(): string {
             mono
             @update:model-value="handleTimezoneChange"
           />
+        </template>
+
+        <template v-else-if="nodeDescriptor && nodeDescriptor.properties.length > 0">
+          <template v-for="prop in nodeDescriptor.properties" :key="prop.name">
+            <div v-if="prop.type === 'device'" class="field">
+              <label :for="`inspector-prop-${prop.name}`" class="field-label">
+                {{ prop.label }}
+              </label>
+              <select
+                :id="`inspector-prop-${prop.name}`"
+                class="field-select mono"
+                :value="readStringConfig(prop.name)"
+                @change="handleSelectConfigChange(prop.name, $event)"
+              >
+                <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
+                <option v-for="device in devices" :key="device.id" :value="device.id">
+                  {{ device.name }}
+                </option>
+              </select>
+            </div>
+
+            <TextField
+              v-else-if="prop.type === 'number'"
+              :id="`inspector-prop-${prop.name}`"
+              :model-value="
+                typeof node.config?.[prop.name] === 'number' ? String(node.config[prop.name]) : ''
+              "
+              :label="prop.label"
+              :placeholder="prop.placeholder || ''"
+              mono
+              @update:model-value="handleNumberConfigChange(prop.name, $event)"
+            />
+
+            <TextField
+              v-else
+              :id="`inspector-prop-${prop.name}`"
+              :model-value="readStringConfig(prop.name)"
+              :label="prop.label"
+              :placeholder="prop.placeholder || ''"
+              mono
+              @update:model-value="handleStringConfigChange(prop.name, $event)"
+            />
+          </template>
         </template>
 
         <label class="checkbox-row">

@@ -525,6 +525,7 @@ onBeforeUnmount(() => {
       v-if="editingNode && activeTab === 'editor'"
       :node="editingNode"
       :devices="devices"
+      :node-types="nodeTypes"
       @update="handleUpdateNode"
       @delete="handleDeleteNode"
       @close="editingNodeId = ''"
