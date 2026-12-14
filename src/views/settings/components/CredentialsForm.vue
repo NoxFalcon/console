@@ -24,8 +24,9 @@ const { t } = useI18n()
 const currentPassword = ref('')
 const newUsername = ref('')
 const newPassword = ref('')
+const confirmPassword = ref('')
 const validationErrorKey = ref<
-  'currentPasswordRequired' | 'atLeastOneRequired' | 'passwordTooShort' | ''
+  'currentPasswordRequired' | 'atLeastOneRequired' | 'passwordTooShort' | 'passwordsMismatch' | ''
 >('')
 
 /**
@@ -47,6 +48,11 @@ function handleSubmit(): void {
 
   if (newPassword.value && newPassword.value.length < 8) {
     validationErrorKey.value = 'passwordTooShort'
+    return
+  }
+
+  if (newPassword.value && newPassword.value !== confirmPassword.value) {
+    validationErrorKey.value = 'passwordsMismatch'
     return
   }
 
@@ -90,6 +96,16 @@ function handleSubmit(): void {
         autocomplete="new-password"
         :placeholder="t('settings.credentials.newPasswordPlaceholder')"
         :disabled="loading"
+      />
+
+      <TextField
+        id="settings-confirm-password"
+        v-model="confirmPassword"
+        :label="t('settings.credentials.confirmPasswordLabel')"
+        type="password"
+        autocomplete="new-password"
+        :placeholder="t('settings.credentials.confirmPasswordPlaceholder')"
+        :disabled="loading || !newPassword"
       />
     </div>
 
