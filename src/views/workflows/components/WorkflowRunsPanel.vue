@@ -110,6 +110,22 @@ function formatDuration(startedAt: number | null, finishedAt: number | null): st
 }
 
 /**
+ * 将触发器类型标识转换为用户可读的触发方式标签。
+ *
+ * @param triggerType 触发器类型（如 `trigger.manual`）
+ * @return 可读触发方式名称
+ */
+function formatTriggerType(triggerType?: string | null): string {
+  if (triggerType === 'trigger.manual') {
+    return t('workflows.runs.triggerManual')
+  }
+  if (triggerType === 'trigger.schedule') {
+    return t('workflows.runs.triggerSchedule')
+  }
+  return triggerType || t('workflows.runs.triggerUnknown')
+}
+
+/**
  * 格式化节点输出载荷为 CI 步骤日志文本（优先展示 exitCode/stdout/stderr）。
  *
  * @param output 节点输出对象
@@ -606,6 +622,9 @@ onBeforeUnmount(() => {
               </span>
             </div>
             <div class="run-item-bottom">
+              <span v-if="item.triggerType" class="run-trigger-label">
+                {{ formatTriggerType(item.triggerType) }}
+              </span>
               <span class="run-time mono tabular">{{ formatTimestamp(item.startedAt) }}</span>
             </div>
           </button>
@@ -645,6 +664,10 @@ onBeforeUnmount(() => {
           </div>
 
           <dl class="summary-metrics">
+            <div class="metric-item">
+              <dt>{{ t('workflows.runs.triggerType') }}</dt>
+              <dd>{{ formatTriggerType(runDetail.triggerType) }}</dd>
+            </div>
             <div class="metric-item">
               <dt>{{ t('workflows.runs.startedAt') }}</dt>
               <dd class="mono tabular">{{ formatTimestamp(runDetail.startedAt) }}</dd>
@@ -817,6 +840,11 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+.run-trigger-label {
+  font-size: 11px;
+  color: #4b5563;
+}
+
 .run-duration,
 .run-time {
   font-size: 11px;
@@ -897,7 +925,7 @@ onBeforeUnmount(() => {
 .summary-metrics {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 

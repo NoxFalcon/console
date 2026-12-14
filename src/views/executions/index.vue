@@ -104,6 +104,22 @@ function formatDuration(startedAt: number, finishedAt: number | null): string {
 }
 
 /**
+ * 将触发器类型标识转换为用户可读的触发方式标签。
+ *
+ * @param triggerType 触发器类型（如 `trigger.manual`）
+ * @return 可读触发方式名称
+ */
+function formatTriggerType(triggerType?: string | null): string {
+  if (triggerType === 'trigger.manual') {
+    return t('workflows.runs.triggerManual')
+  }
+  if (triggerType === 'trigger.schedule') {
+    return t('workflows.runs.triggerSchedule')
+  }
+  return triggerType || t('workflows.runs.triggerUnknown')
+}
+
+/**
  * 判断节点运行记录是否包含可展开的日志或错误信息。
  *
  * @param nodeRun 节点运行记录
@@ -347,7 +363,12 @@ onMounted(() => {
                 </span>
               </div>
               <div class="run-item-mid">
-                <span class="run-meta-left mono">{{ item.status }}</span>
+                <span class="run-meta-left">
+                  <span class="mono">{{ item.status }}</span>
+                  <template v-if="item.triggerType">
+                    · {{ formatTriggerType(item.triggerType) }}
+                  </template>
+                </span>
                 <span class="run-time mono tabular">{{ formatShortTime(item.startedAt) }}</span>
               </div>
             </button>
@@ -389,6 +410,10 @@ onMounted(() => {
             </div>
 
             <dl class="summary-metrics">
+              <div class="metric-item">
+                <dt>{{ t('workflows.runs.triggerType') }}</dt>
+                <dd>{{ formatTriggerType(runDetail.triggerType) }}</dd>
+              </div>
               <div class="metric-item">
                 <dt>{{ t('workflows.runs.startedAt') }}</dt>
                 <dd class="mono tabular">{{ formatTimestamp(runDetail.startedAt) }}</dd>
@@ -740,7 +765,7 @@ onMounted(() => {
 .summary-metrics {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 

@@ -96,6 +96,7 @@ export interface WorkflowRunSummary {
   error: string | null
   startedAt: number
   finishedAt: number | null
+  triggerType?: string | null
 }
 
 export interface GlobalWorkflowRunSummary {
@@ -106,6 +107,7 @@ export interface GlobalWorkflowRunSummary {
   error: string | null
   startedAt: number
   finishedAt: number | null
+  triggerType?: string | null
 }
 
 export interface WorkflowRunDetail {
@@ -115,6 +117,7 @@ export interface WorkflowRunDetail {
   error: string | null
   startedAt: number
   finishedAt: number | null
+  triggerType?: string | null
   nodes: WorkflowNodeRun[]
 }
 
