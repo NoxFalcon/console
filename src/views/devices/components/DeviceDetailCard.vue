@@ -1,22 +1,83 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DeviceDetail } from '../../../api/device'
 
 interface Props {
   device: DeviceDetail | null
   loading?: boolean
+  renaming?: boolean
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   loading: false,
+  renaming: false,
 })
+
+const emit = defineEmits<{
+  rename: [name: string]
+}>()
 
 const { t, locale } = useI18n()
 const nowSec = ref(Math.floor(Date.now() / 1000))
 const copiedKey = ref(false)
+const editingName = ref(false)
+const draftName = ref('')
+const nameError = ref('')
 let tickTimer: number | undefined
 let copyTimer: number | undefined
+
+watch(
+  () => props.device?.name,
+  () => {
+    editingName.value = false
+    nameError.value = ''
+  },
+)
+
+/**
+ * 进入设备名称内联编辑态。
+ *
+ * @return 无返回值
+ */
+function startEditName(): void {
+  if (!props.device) {
+    return
+  }
+  draftName.value = props.device.name
+  nameError.value = ''
+  editingName.value = true
+}
+
+/**
+ * 取消设备名称编辑并恢复原始显示。
+ *
+ * @return 无返回值
+ */
+function cancelEditName(): void {
+  editingName.value = false
+  nameError.value = ''
+}
+
+/**
+ * 校验并提交设备重命名请求。
+ *
+ * @return 无返回值
+ */
+function submitRename(): void {
+  const trimmed = draftName.value.trim()
+  if (!trimmed) {
+    nameError.value = t('devices.detail.nameRequired')
+    return
+  }
+  if (props.device && trimmed === props.device.name) {
+    editingName.value = false
+    nameError.value = ''
+    return
+  }
+  nameError.value = ''
+  emit('rename', trimmed)
+}
 
 onMounted(() => {
   tickTimer = window.setInterval(() => {
@@ -125,7 +186,39 @@ function formatFuzzyHeartbeat(timestampSec: number): string {
     <dl v-else-if="device" class="detail-grid">
       <div class="detail-item">
         <dt class="detail-label">{{ t('devices.detail.name') }}</dt>
-        <dd class="detail-value">{{ device.name }}</dd>
+        <dd class="detail-value">
+          <div v-if="editingName" class="name-edit-wrap">
+            <div class="name-edit-row">
+              <input
+                v-model="draftName"
+                type="text"
+                class="name-input"
+                maxlength="128"
+                :disabled="renaming"
+                @keyup.enter="submitRename"
+                @keyup.escape="cancelEditName"
+              />
+              <button
+                type="button"
+                class="inline-btn is-primary"
+                :disabled="renaming"
+                @click="submitRename"
+              >
+                {{ renaming ? t('devices.detail.saving') : t('devices.detail.save') }}
+              </button>
+              <button type="button" class="inline-btn" :disabled="renaming" @click="cancelEditName">
+                {{ t('devices.actions.cancel') }}
+              </button>
+            </div>
+            <p v-if="nameError" class="name-error" role="alert">{{ nameError }}</p>
+          </div>
+          <div v-else class="name-display-row">
+            <span>{{ device.name }}</span>
+            <button type="button" class="inline-btn" @click="startEditName">
+              {{ t('devices.detail.rename') }}
+            </button>
+          </div>
+        </dd>
       </div>
       <div class="detail-item">
         <dt class="detail-label">{{ t('devices.detail.status') }}</dt>
@@ -270,6 +363,79 @@ function formatFuzzyHeartbeat(timestampSec: number): string {
 .copy-btn:hover {
   background-color: #f9fafb;
   border-color: #9ca3af;
+}
+
+.name-display-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.name-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.name-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.name-input {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #111827;
+  outline: none;
+}
+
+.name-input:focus {
+  border-color: #2563eb;
+}
+
+.inline-btn {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.inline-btn:hover:not(:disabled) {
+  background-color: #f9fafb;
+  border-color: #9ca3af;
+}
+
+.inline-btn.is-primary {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.inline-btn.is-primary:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.inline-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.name-error {
+  margin: 0;
+  font-size: 12px;
+  color: #dc2626;
 }
 
 @media (max-width: 720px) {

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { deleteDevice, getDevice, type DeviceDetail } from '../../api/device'
+import { deleteDevice, getDevice, renameDevice, type DeviceDetail } from '../../api/device'
 import { ApiError } from '../../api/types'
 import DeviceDetailCard from './components/DeviceDetailCard.vue'
 
@@ -12,6 +12,7 @@ const router = useRouter()
 
 const device = ref<DeviceDetail | null>(null)
 const loading = ref(false)
+const renaming = ref(false)
 const removing = ref(false)
 const confirmRemove = ref(false)
 const errorMessage = ref('')
@@ -56,6 +57,33 @@ async function loadDeviceDetail(silent = false): Promise<void> {
 }
 
 /**
+ * 提交设备重命名请求并更新本地详情状态。
+ *
+ * @param name 新的设备显示名称
+ * @return 无返回值
+ */
+async function handleRename(name: string): Promise<void> {
+  if (!deviceId.value) {
+    return
+  }
+
+  renaming.value = true
+  errorMessage.value = ''
+
+  try {
+    device.value = await renameDevice(deviceId.value, name)
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = 'Failed to rename device'
+    }
+  } finally {
+    renaming.value = false
+  }
+}
+
+/**
  * 移除当前设备并返回设备列表页。
  *
  * @return 无返回值
@@ -85,7 +113,7 @@ async function handleConfirmRemove(): Promise<void> {
 onMounted(() => {
   void loadDeviceDetail()
   refreshTimer = window.setInterval(() => {
-    if (!document.hidden && !loading.value && !removing.value) {
+    if (!document.hidden && !loading.value && !removing.value && !renaming.value) {
       void loadDeviceDetail(true)
     }
   }, AUTO_REFRESH_INTERVAL_MS)
@@ -153,7 +181,12 @@ onBeforeUnmount(() => {
       {{ errorMessage }}
     </p>
 
-    <DeviceDetailCard :device="device" :loading="loading" />
+    <DeviceDetailCard
+      :device="device"
+      :loading="loading"
+      :renaming="renaming"
+      @rename="handleRename"
+    />
   </div>
 </template>
 

@@ -200,6 +200,10 @@ export default {
       registeredAt: 'Registered At',
       copy: 'Copy',
       copied: 'Copied',
+      rename: 'Rename',
+      save: 'Save',
+      saving: 'Saving...',
+      nameRequired: 'Device name is required',
     },
     heartbeat: {
       withinMinute: 'Within 1 minute',
@@ -221,6 +225,10 @@ export default {
       expiresAt: 'Expires At',
       copy: 'Copy',
       copied: 'Copied',
+      rename: 'Rename',
+      save: 'Save',
+      saving: 'Saving...',
+      nameRequired: 'Device name is required',
     },
   },
   settings: {

@@ -48,6 +48,21 @@ export function getDevice(id: string): Promise<DeviceDetail> {
 }
 
 /**
+ * 更新已注册设备的显示名称。
+ *
+ * @param id 设备唯一标识（Base64URL 无填充 Ed25519 公钥）
+ * @param name 新的设备显示名称
+ * @return 更新后的设备详情对象
+ */
+export function renameDevice(id: string, name: string): Promise<DeviceDetail> {
+  return request<DeviceDetail>({
+    url: `/api/v1/devices/${encodeURIComponent(id)}`,
+    method: 'PATCH',
+    data: { name },
+  })
+}
+
+/**
  * 按设备唯一标识移除已注册设备。
  *
  * @param id 设备唯一标识（Base64URL 无填充 Ed25519 公钥）
