@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DeviceDetail } from '../../../api/device'
 
@@ -11,11 +12,35 @@ withDefaults(defineProps<Props>(), {
   loading: false,
 })
 
-const emit = defineEmits<{
-  close: []
-}>()
-
 const { t, locale } = useI18n()
+const nowSec = ref(Math.floor(Date.now() / 1000))
+let tickTimer: number | undefined
+
+onMounted(() => {
+  tickTimer = window.setInterval(() => {
+    nowSec.value = Math.floor(Date.now() / 1000)
+  }, 30000)
+})
+
+onBeforeUnmount(() => {
+  if (tickTimer !== undefined) {
+    window.clearInterval(tickTimer)
+  }
+})
+
+/**
+ * 组合展示操作系统与 CPU 架构，缺失时返回占位符。
+ *
+ * @param os 操作系统名称
+ * @param arch CPU 架构
+ * @return 平台标识文本
+ */
+function formatPlatform(os: string | null, arch: string | null): string {
+  if (os && arch) {
+    return `${os}/${arch}`
+  }
+  return os || arch || '—'
+}
 
 /**
  * 将 Unix 秒级时间戳格式化为本地可读日期时间。
@@ -34,31 +59,79 @@ function formatTimestamp(timestampSec: number): string {
     hour12: false,
   }).format(new Date(timestampSec * 1000))
 }
+
+/**
+ * 将 Unix 秒级时间戳格式化为模糊时间区间（如“1 分钟内”、“1 星期内”）。
+ *
+ * @param timestampSec Unix 秒级时间戳
+ * @return 模糊时间区间描述文本
+ */
+function formatFuzzyHeartbeat(timestampSec: number): string {
+  const diffSec = Math.max(0, nowSec.value - timestampSec)
+  if (diffSec < 60) {
+    return t('devices.heartbeat.withinMinute')
+  }
+  if (diffSec < 600) {
+    return t('devices.heartbeat.withinTenMinutes')
+  }
+  if (diffSec < 3600) {
+    return t('devices.heartbeat.withinHour')
+  }
+  if (diffSec < 86400) {
+    return t('devices.heartbeat.withinDay')
+  }
+  if (diffSec < 7 * 86400) {
+    return t('devices.heartbeat.withinWeek')
+  }
+  if (diffSec < 30 * 86400) {
+    return t('devices.heartbeat.withinMonth')
+  }
+  return t('devices.heartbeat.overMonth')
+}
 </script>
 
 <template>
   <section class="detail-card" aria-label="Device Details">
-    <header class="detail-header">
-      <h2 class="detail-title">{{ t('devices.detail.title') }}</h2>
-      <button type="button" class="close-btn" @click="emit('close')">
-        {{ t('devices.actions.close') }}
-      </button>
-    </header>
-
     <div v-if="loading" class="detail-loading">
       {{ t('devices.detail.loading') }}
     </div>
 
-    <dl v-else-if="device" class="detail-list">
-      <div class="detail-row">
+    <dl v-else-if="device" class="detail-grid">
+      <div class="detail-item">
         <dt class="detail-label">{{ t('devices.detail.name') }}</dt>
         <dd class="detail-value">{{ device.name }}</dd>
       </div>
-      <div class="detail-row">
+      <div class="detail-item">
+        <dt class="detail-label">{{ t('devices.detail.status') }}</dt>
+        <dd class="detail-value status-cell">
+          <span class="status-dot" :class="device.online ? 'is-online' : 'is-offline'" />
+          <span>{{
+            device.online ? t('devices.status.online') : t('devices.status.offline')
+          }}</span>
+        </dd>
+      </div>
+      <div class="detail-item">
+        <dt class="detail-label">{{ t('devices.detail.platform') }}</dt>
+        <dd class="detail-value mono">{{ formatPlatform(device.os, device.arch) }}</dd>
+      </div>
+      <div class="detail-item">
+        <dt class="detail-label">{{ t('devices.detail.agentVersion') }}</dt>
+        <dd class="detail-value mono">{{ device.agentVersion || '—' }}</dd>
+      </div>
+      <div class="detail-item">
+        <dt class="detail-label">{{ t('devices.detail.lastSeenAt') }}</dt>
+        <dd
+          class="detail-value tabular"
+          :title="device.lastSeenAt !== null ? formatTimestamp(device.lastSeenAt) : undefined"
+        >
+          {{ device.lastSeenAt !== null ? formatFuzzyHeartbeat(device.lastSeenAt) : '—' }}
+        </dd>
+      </div>
+      <div class="detail-item">
         <dt class="detail-label">{{ t('devices.detail.registeredAt') }}</dt>
         <dd class="detail-value mono tabular">{{ formatTimestamp(device.registeredAt) }}</dd>
       </div>
-      <div class="detail-row">
+      <div class="detail-item is-full">
         <dt class="detail-label">{{ t('devices.detail.id') }}</dt>
         <dd class="detail-value mono detail-key">{{ device.id }}</dd>
       </div>
@@ -75,58 +148,30 @@ function formatTimestamp(timestampSec: number): string {
   text-align: left;
 }
 
-.detail-header {
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.detail-title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #111827;
-}
-
-.close-btn {
-  height: 26px;
-  padding: 0 9px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #4b5563;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.close-btn:hover {
-  color: #111827;
-  border-color: #d1d5db;
-}
-
 .detail-loading {
-  padding: 24px 20px;
+  padding: 28px 24px;
   font-size: 13px;
   color: #6b7280;
 }
 
-.detail-list {
+.detail-grid {
   margin: 0;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 24px;
 }
 
-.detail-row {
+.detail-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.detail-item.is-full {
+  grid-column: 1 / -1;
+  padding-top: 18px;
+  border-top: 1px solid #e5e7eb;
 }
 
 .detail-label {
@@ -141,9 +186,36 @@ function formatTimestamp(timestampSec: number): string {
   color: #111827;
 }
 
+.status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.status-dot.is-online {
+  background-color: #059669;
+}
+
+.status-dot.is-offline {
+  background-color: #9ca3af;
+}
+
 .detail-key {
   font-size: 12px;
   word-break: break-all;
   color: #374151;
+}
+
+@media (max-width: 720px) {
+  .detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

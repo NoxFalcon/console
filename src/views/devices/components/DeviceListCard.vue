@@ -1,23 +1,21 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import type { DeviceSummary } from '../../../api/device'
 
 interface Props {
   devices: DeviceSummary[]
   loading?: boolean
-  selectedId?: string
   removingId?: string
 }
 
 withDefaults(defineProps<Props>(), {
   loading: false,
-  selectedId: '',
   removingId: '',
 })
 
 const emit = defineEmits<{
-  select: [id: string]
   remove: [id: string]
 }>()
 
@@ -38,7 +36,7 @@ function formatShortId(id: string): string {
 }
 
 /**
- * 触发确认移除状态或直接派发删除请求。
+ * 触发行内移除二次确认状态。
  *
  * @param id 目标设备唯一标识
  * @return 无返回值
@@ -48,7 +46,7 @@ function handleRequestRemove(id: string): void {
 }
 
 /**
- * 确认删除目标设备并重置待确认状态。
+ * 确认移除目标设备并重置待确认状态。
  *
  * @param id 目标设备唯一标识
  * @return 无返回值
@@ -84,29 +82,32 @@ function handleCancelRemove(): void {
           <tr>
             <th>{{ t('devices.columns.name') }}</th>
             <th>{{ t('devices.columns.id') }}</th>
+            <th>{{ t('devices.columns.status') }}</th>
             <th class="col-actions">{{ t('devices.columns.actions') }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="device in devices"
-            :key="device.id"
-            :class="{ 'is-selected': device.id === selectedId }"
-          >
+          <tr v-for="device in devices" :key="device.id">
             <td class="cell-name">{{ device.name }}</td>
             <td class="cell-id mono" :title="device.id">
               {{ formatShortId(device.id) }}
             </td>
+            <td>
+              <span class="status-cell">
+                <span class="status-dot" :class="device.online ? 'is-online' : 'is-offline'" />
+                <span>{{
+                  device.online ? t('devices.status.online') : t('devices.status.offline')
+                }}</span>
+              </span>
+            </td>
             <td class="col-actions">
               <div class="row-actions">
-                <button
-                  type="button"
+                <RouterLink
+                  :to="{ name: 'device-detail', params: { id: device.id } }"
                   class="link-btn"
-                  :disabled="removingId === device.id"
-                  @click="emit('select', device.id)"
                 >
                   {{ t('devices.actions.detail') }}
-                </button>
+                </RouterLink>
 
                 <template v-if="pendingRemoveId === device.id">
                   <button
@@ -189,10 +190,6 @@ function handleCancelRemove(): void {
   border-bottom: none;
 }
 
-.device-table tbody tr.is-selected {
-  background-color: #f8fafc;
-}
-
 .cell-name {
   font-weight: 500;
   color: #111827;
@@ -201,6 +198,30 @@ function handleCancelRemove(): void {
 .cell-id {
   font-size: 12px;
   color: #4b5563;
+}
+
+.status-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.status-dot.is-online {
+  background-color: #059669;
+}
+
+.status-dot.is-offline {
+  background-color: #9ca3af;
 }
 
 .col-actions {
@@ -222,6 +243,7 @@ function handleCancelRemove(): void {
   color: #2563eb;
   background: transparent;
   border: none;
+  text-decoration: none;
   cursor: pointer;
 }
 

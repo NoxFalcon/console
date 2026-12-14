@@ -17,7 +17,12 @@ export default {
     columns: {
       name: 'Name',
       id: 'Device ID (Ed25519)',
+      status: 'Status',
       actions: 'Actions',
+    },
+    status: {
+      online: 'online',
+      offline: 'offline',
     },
     actions: {
       detail: 'Details',
@@ -27,11 +32,25 @@ export default {
       close: 'Close',
     },
     detail: {
+      back: 'Back to Devices',
       title: 'Device Details',
       loading: 'Loading device details...',
       name: 'Name',
+      status: 'Status',
+      platform: 'Platform',
+      agentVersion: 'Talon Version',
+      lastSeenAt: 'Last Heartbeat',
       id: 'Public Key ID',
       registeredAt: 'Registered At',
+    },
+    heartbeat: {
+      withinMinute: 'Within 1 minute',
+      withinTenMinutes: 'Within 10 minutes',
+      withinHour: 'Within 1 hour',
+      withinDay: 'Within 24 hours',
+      withinWeek: 'Within 1 week',
+      withinMonth: 'Within 1 month',
+      overMonth: 'Over 1 month',
     },
     token: {
       issue: 'Add Device',

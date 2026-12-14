@@ -3,12 +3,18 @@ import { request } from './request'
 export interface DeviceSummary {
   id: string
   name: string
+  online: boolean
 }
 
 export interface DeviceDetail {
   id: string
   name: string
+  online: boolean
   registeredAt: number
+  os: string | null
+  arch: string | null
+  agentVersion: string | null
+  lastSeenAt: number | null
 }
 
 export interface EnrollmentToken {

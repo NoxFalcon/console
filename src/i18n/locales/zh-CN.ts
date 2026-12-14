@@ -17,7 +17,12 @@ export default {
     columns: {
       name: '名称',
       id: '设备标识 (Ed25519)',
+      status: '状态',
       actions: '操作',
+    },
+    status: {
+      online: '在线',
+      offline: '离线',
     },
     actions: {
       detail: '详情',
@@ -27,11 +32,25 @@ export default {
       close: '关闭',
     },
     detail: {
+      back: '返回设备列表',
       title: '设备详情',
       loading: '正在加载设备详情...',
       name: '设备名称',
+      status: '在线状态',
+      platform: '系统与架构',
+      agentVersion: 'Talon 版本',
+      lastSeenAt: '最近心跳',
       id: '公钥标识',
       registeredAt: '注册时间',
+    },
+    heartbeat: {
+      withinMinute: '1 分钟内',
+      withinTenMinutes: '10 分钟内',
+      withinHour: '1 小时内',
+      withinDay: '24 小时内',
+      withinWeek: '1 星期内',
+      withinMonth: '1 个月内',
+      overMonth: '超过 1 个月',
     },
     token: {
       issue: '添加设备',

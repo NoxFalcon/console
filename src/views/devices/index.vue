@@ -1,56 +1,40 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import {
   createEnrollmentToken,
   deleteDevice,
-  getDevice,
   listDevices,
-  type DeviceDetail,
   type DeviceSummary,
   type EnrollmentToken,
 } from '../../api/device'
 import { ApiError } from '../../api/types'
-import { useAuth } from '../../composables/useAuth'
-import ConsoleLayout from '../../layouts/ConsoleLayout.vue'
-import DeviceDetailCard from './components/DeviceDetailCard.vue'
 import DeviceListCard from './components/DeviceListCard.vue'
 import EnrollmentTokenCard from './components/EnrollmentTokenCard.vue'
 
 const { t } = useI18n()
-const router = useRouter()
-const { signOut } = useAuth()
 
 const devices = ref<DeviceSummary[]>([])
 const loadingList = ref(false)
 const pageError = ref('')
-
-const selectedId = ref('')
-const selectedDevice = ref<DeviceDetail | null>(null)
-const loadingDetail = ref(false)
 const removingId = ref('')
 
 const issuingToken = ref(false)
 const enrollmentToken = ref<EnrollmentToken | null>(null)
 
-/**
- * 退出当前登录会话并返回登录页。
- *
- * @return 无返回值
- */
-async function handleLogout(): Promise<void> {
-  await signOut()
-  await router.replace({ name: 'login' })
-}
+const AUTO_REFRESH_INTERVAL_MS = 5000
+let refreshTimer: number | undefined
 
 /**
  * 拉取已注册设备列表。
  *
+ * @param silent 是否为后台静默刷新（不触发按钮加载态）
  * @return 无返回值
  */
-async function loadDevices(): Promise<void> {
-  loadingList.value = true
+async function loadDevices(silent = false): Promise<void> {
+  if (!silent) {
+    loadingList.value = true
+  }
   pageError.value = ''
 
   try {
@@ -62,7 +46,9 @@ async function loadDevices(): Promise<void> {
       pageError.value = 'Failed to load devices'
     }
   } finally {
-    loadingList.value = false
+    if (!silent) {
+      loadingList.value = false
+    }
   }
 }
 
@@ -89,31 +75,6 @@ async function handleIssueToken(): Promise<void> {
 }
 
 /**
- * 查询并展示指定设备的详细信息。
- *
- * @param id 设备唯一标识
- * @return 无返回值
- */
-async function handleSelectDevice(id: string): Promise<void> {
-  selectedId.value = id
-  loadingDetail.value = true
-  pageError.value = ''
-
-  try {
-    selectedDevice.value = await getDevice(id)
-  } catch (error) {
-    selectedDevice.value = null
-    if (error instanceof ApiError || error instanceof Error) {
-      pageError.value = error.message
-    } else {
-      pageError.value = 'Failed to load device details'
-    }
-  } finally {
-    loadingDetail.value = false
-  }
-}
-
-/**
  * 移除指定设备并在成功后刷新列表。
  *
  * @param id 设备唯一标识
@@ -125,9 +86,6 @@ async function handleRemoveDevice(id: string): Promise<void> {
 
   try {
     await deleteDevice(id)
-    if (selectedId.value === id) {
-      handleCloseDetail()
-    }
     await loadDevices()
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
@@ -141,16 +99,6 @@ async function handleRemoveDevice(id: string): Promise<void> {
 }
 
 /**
- * 关闭设备详情面板并重置选中状态。
- *
- * @return 无返回值
- */
-function handleCloseDetail(): void {
-  selectedId.value = ''
-  selectedDevice.value = null
-}
-
-/**
  * 关闭一次性注册码展示卡片。
  *
  * @return 无返回值
@@ -161,11 +109,22 @@ function handleCloseToken(): void {
 
 onMounted(() => {
   void loadDevices()
+  refreshTimer = window.setInterval(() => {
+    if (!document.hidden && !loadingList.value && !removingId.value) {
+      void loadDevices(true)
+    }
+  }, AUTO_REFRESH_INTERVAL_MS)
+})
+
+onBeforeUnmount(() => {
+  if (refreshTimer !== undefined) {
+    window.clearInterval(refreshTimer)
+  }
 })
 </script>
 
 <template>
-  <ConsoleLayout active-nav="devices" @logout="handleLogout">
+  <div>
     <header class="devices-header">
       <div class="header-left">
         <h1 class="devices-title">{{ t('devices.title') }}</h1>
@@ -175,7 +134,7 @@ onMounted(() => {
       </div>
 
       <div class="header-actions">
-        <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadDevices">
+        <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadDevices()">
           {{ t('devices.refresh') }}
         </button>
         <button type="button" class="issue-btn" :disabled="issuingToken" @click="handleIssueToken">
@@ -194,24 +153,13 @@ onMounted(() => {
       @close="handleCloseToken"
     />
 
-    <div class="devices-content" :class="{ 'has-detail': Boolean(selectedId) }">
-      <DeviceListCard
-        :devices="devices"
-        :loading="loadingList"
-        :selected-id="selectedId"
-        :removing-id="removingId"
-        @select="handleSelectDevice"
-        @remove="handleRemoveDevice"
-      />
-
-      <DeviceDetailCard
-        v-if="selectedId"
-        :device="selectedDevice"
-        :loading="loadingDetail"
-        @close="handleCloseDetail"
-      />
-    </div>
-  </ConsoleLayout>
+    <DeviceListCard
+      :devices="devices"
+      :loading="loadingList"
+      :removing-id="removingId"
+      @remove="handleRemoveDevice"
+    />
+  </div>
 </template>
 
 <style scoped>
@@ -304,22 +252,5 @@ onMounted(() => {
   border: 1px solid #fecaca;
   border-radius: 6px;
   text-align: left;
-}
-
-.devices-content {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
-  align-items: start;
-}
-
-.devices-content.has-detail {
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
-}
-
-@media (max-width: 900px) {
-  .devices-content.has-detail {
-    grid-template-columns: 1fr;
-  }
 }
 </style>
