@@ -48,6 +48,8 @@ const flowNodes = computed<Node<WorkflowNode>[]>(() =>
     id: node.id,
     type: 'workflow-node',
     position: { ...node.position },
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left,
     data: node,
   })),
 )
@@ -57,8 +59,8 @@ const flowEdges = computed<Edge[]>(() =>
     id: edge.id,
     source: edge.source,
     target: edge.target,
-    sourceHandle: edge.sourceHandle ?? undefined,
-    targetHandle: edge.targetHandle ?? undefined,
+    sourceHandle: edge.sourceHandle || 'default',
+    targetHandle: edge.targetHandle || 'default',
   })),
 )
 
@@ -209,6 +211,7 @@ function handleResetView(): void {
         >
           <Handle
             v-if="!isTriggerNode(data.type)"
+            id="default"
             type="target"
             :position="Position.Left"
             class="nf-handle"
@@ -223,7 +226,7 @@ function handleResetView(): void {
           <div class="node-cmd mono">{{ getNodePreview(data) }}</div>
           <div class="node-type mono">{{ data.type }}</div>
 
-          <Handle type="source" :position="Position.Right" class="nf-handle" />
+          <Handle id="default" type="source" :position="Position.Right" class="nf-handle" />
         </article>
       </template>
     </VueFlow>
