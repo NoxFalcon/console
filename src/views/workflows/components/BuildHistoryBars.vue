@@ -115,7 +115,9 @@ function barHeight(run: WorkflowRecentRunItem): string {
  * @return 悬停提示字符串
  */
 function barTooltip(run: WorkflowRecentRunItem): string {
-  return `${run.status} · ${formatDuration(run)} · ${formatTime(run.startedAt)}`
+  const name = run.runName || (run.runNumber ? `#${run.runNumber}` : '')
+  const prefix = name ? `${name} · ` : ''
+  return `${prefix}${run.status} · ${formatDuration(run)} · ${formatTime(run.startedAt)}`
 }
 </script>
 

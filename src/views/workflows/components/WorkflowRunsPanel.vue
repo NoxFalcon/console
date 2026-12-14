@@ -623,6 +623,9 @@ onBeforeUnmount(() => {
             <div class="run-item-top">
               <span class="status-cell">
                 <span class="status-dot" :class="statusClass(item.status)" />
+                <span v-if="item.runName || item.runNumber" class="run-name-badge">
+                  {{ item.runName || `#${item.runNumber}` }}
+                </span>
                 <span class="mono">{{ item.status }}</span>
               </span>
               <span class="run-duration mono tabular">
@@ -658,6 +661,9 @@ onBeforeUnmount(() => {
           <div class="summary-top">
             <span class="status-badge">
               <span class="status-dot" :class="statusClass(runDetail.status)" />
+              <span v-if="runDetail.runName || runDetail.runNumber" class="summary-run-name">
+                {{ runDetail.runName || `#${runDetail.runNumber}` }}
+              </span>
               <span class="mono">{{ runDetail.status }}</span>
             </span>
             <button
@@ -846,6 +852,18 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.run-name-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.summary-run-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
 }
 
 .run-trigger-label {

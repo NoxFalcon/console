@@ -27,6 +27,8 @@ export interface WorkflowEdge {
 
 export interface WorkflowRecentRunItem {
   runId: string
+  runNumber?: number | null
+  runName?: string | null
   status: string
   startedAt: number
   finishedAt: number | null
@@ -105,6 +107,8 @@ export interface WorkflowRunSummary {
   startedAt: number
   finishedAt: number | null
   triggerType?: string | null
+  runNumber?: number | null
+  runName?: string | null
 }
 
 export interface GlobalWorkflowRunSummary {
@@ -116,6 +120,8 @@ export interface GlobalWorkflowRunSummary {
   startedAt: number
   finishedAt: number | null
   triggerType?: string | null
+  runNumber?: number | null
+  runName?: string | null
 }
 
 export interface WorkflowRunDetail {
@@ -126,6 +132,8 @@ export interface WorkflowRunDetail {
   startedAt: number
   finishedAt: number | null
   triggerType?: string | null
+  runNumber?: number | null
+  runName?: string | null
   nodes: WorkflowNodeRun[]
 }
 
@@ -282,14 +290,24 @@ export function listAllWorkflowRuns(params?: {
  * 触发指定工作流运行。
  *
  * @param id 工作流唯一标识
- * @param triggerNodeId 可选指定触发器节点 ID
+ * @param options 可选触发配置（触发器节点 ID、单次运行名称）
  * @return 新建运行实例详情
  */
-export function triggerWorkflowRun(id: string, triggerNodeId?: string): Promise<WorkflowRunDetail> {
+export function triggerWorkflowRun(
+  id: string,
+  options?: { triggerNodeId?: string; runName?: string },
+): Promise<WorkflowRunDetail> {
+  const payload: Record<string, string> = {}
+  if (options?.triggerNodeId) {
+    payload.triggerNodeId = options.triggerNodeId
+  }
+  if (options?.runName?.trim()) {
+    payload.runName = options.runName.trim()
+  }
   return request<WorkflowRunDetail>({
     url: `/api/v1/workflows/${encodeURIComponent(id)}/runs`,
     method: 'POST',
-    data: triggerNodeId ? { triggerNodeId } : {},
+    data: payload,
   })
 }
 

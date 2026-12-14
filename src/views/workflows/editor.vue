@@ -16,6 +16,9 @@ import {
   type WorkflowNodeTypeDescriptor,
   type WorkflowRunEvent,
 } from '../../api/workflow'
+import AppModal from '../../components/ui/AppModal.vue'
+import PrimaryButton from '../../components/ui/PrimaryButton.vue'
+import TextField from '../../components/ui/TextField.vue'
 import logoUrl from '../../assets/logo.svg'
 import WorkflowCanvas, { type WorkflowNodeTypeOption } from './components/WorkflowCanvas.vue'
 import WorkflowNodeInspector from './components/WorkflowNodeInspector.vue'
@@ -32,6 +35,8 @@ const liveNodeStatuses = ref<Record<string, string>>({})
 const loading = ref(false)
 const saving = ref(false)
 const triggering = ref(false)
+const triggerModalOpen = ref(false)
+const triggerRunName = ref('')
 const errorMessage = ref('')
 const statusNotice = ref('')
 
@@ -295,6 +300,16 @@ async function handleToggleActive(): Promise<void> {
 }
 
 /**
+ * 打开触发运行弹窗，支持可选输入单次运行名称。
+ *
+ * @return 无返回值
+ */
+function handleOpenTriggerModal(): void {
+  triggerRunName.value = ''
+  triggerModalOpen.value = true
+}
+
+/**
  * 触发当前工作流运行。
  *
  * @return 无返回值
@@ -309,7 +324,10 @@ async function handleTriggerRun(): Promise<void> {
   statusNotice.value = ''
 
   try {
-    const run = await triggerWorkflowRun(workflowId.value)
+    const run = await triggerWorkflowRun(workflowId.value, {
+      runName: triggerRunName.value,
+    })
+    triggerModalOpen.value = false
     latestRunId.value = run.runId
     const seededStatuses: Record<string, string> = {}
     for (const node of run.nodes) {
@@ -467,7 +485,7 @@ onBeforeUnmount(() => {
           class="run-btn"
           :disabled="loading || triggering || !hasManualTrigger"
           :title="!hasManualTrigger ? t('workflows.actions.noManualTrigger') : undefined"
-          @click="handleTriggerRun"
+          @click="handleOpenTriggerModal"
         >
           {{ triggering ? t('workflows.actions.running') : t('workflows.actions.run') }}
         </button>
@@ -511,6 +529,37 @@ onBeforeUnmount(() => {
       @delete="handleDeleteNode"
       @close="editingNodeId = ''"
     />
+
+    <AppModal
+      v-if="triggerModalOpen"
+      :title="t('workflows.runs.triggerModalTitle')"
+      :close-label="t('workflows.actions.cancel')"
+      @close="triggerModalOpen = false"
+    >
+      <form class="trigger-form" @submit.prevent="handleTriggerRun">
+        <TextField
+          id="trigger-run-name"
+          v-model="triggerRunName"
+          :label="t('workflows.runs.runName')"
+          :placeholder="t('workflows.runs.runNamePlaceholder')"
+          :disabled="triggering"
+        />
+      </form>
+
+      <template #footer>
+        <button
+          type="button"
+          class="modal-cancel-btn"
+          :disabled="triggering"
+          @click="triggerModalOpen = false"
+        >
+          {{ t('workflows.actions.cancel') }}
+        </button>
+        <PrimaryButton :loading="triggering" @click="handleTriggerRun">
+          {{ triggering ? t('workflows.actions.running') : t('workflows.runs.triggerConfirm') }}
+        </PrimaryButton>
+      </template>
+    </AppModal>
   </div>
 </template>
 
@@ -714,6 +763,28 @@ onBeforeUnmount(() => {
   height: 6px;
   border-radius: 9999px;
   background-color: currentColor;
+}
+
+.trigger-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-cancel-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.modal-cancel-btn:hover:not(:disabled) {
+  background-color: #f9fafb;
 }
 
 .editor-body {

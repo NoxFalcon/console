@@ -166,11 +166,18 @@ onMounted(() => {
               <tr v-for="run in recentRuns.slice(0, 8)" :key="run.runId">
                 <td class="cell-name">
                   <RouterLink
-                    :to="{ name: 'workflow-editor', params: { id: run.workflowId } }"
+                    :to="{
+                      name: 'workflow-editor',
+                      params: { id: run.workflowId },
+                      query: { tab: 'runs', runId: run.runId },
+                    }"
                     class="row-link"
                   >
                     {{ run.workflowName }}
                   </RouterLink>
+                  <span v-if="run.runName || run.runNumber" class="run-name-tag mono">
+                    {{ run.runName || `#${run.runNumber}` }}
+                  </span>
                 </td>
                 <td>
                   <span class="status-cell">
@@ -453,6 +460,12 @@ onMounted(() => {
 
 .row-link:hover {
   color: #2563eb;
+}
+
+.run-name-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #6b7280;
 }
 
 .status-cell {

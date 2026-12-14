@@ -434,6 +434,9 @@ onBeforeUnmount(() => {
                 <span class="run-title-group">
                   <span class="status-dot" :class="statusClass(item.status)" />
                   <span class="run-wf-name">{{ item.workflowName }}</span>
+                  <span v-if="item.runName || item.runNumber" class="run-name-tag mono">
+                    {{ item.runName || `#${item.runNumber}` }}
+                  </span>
                 </span>
                 <span class="run-duration mono tabular">
                   {{ formatDuration(item.startedAt, item.finishedAt) }}
@@ -467,6 +470,9 @@ onBeforeUnmount(() => {
             <div class="summary-top">
               <span class="status-badge">
                 <span class="status-dot" :class="statusClass(runDetail.status)" />
+                <span v-if="runDetail.runName || runDetail.runNumber" class="summary-run-name">
+                  {{ runDetail.runName || `#${runDetail.runNumber}` }}
+                </span>
                 <span class="mono">{{ runDetail.status }}</span>
               </span>
               <RouterLink
@@ -813,6 +819,18 @@ onBeforeUnmount(() => {
   font-weight: 600;
   background-color: #f3f4f6;
   border-radius: 9999px;
+}
+
+.run-name-tag {
+  font-size: 11px;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.summary-run-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
 }
 
 .wf-link {
