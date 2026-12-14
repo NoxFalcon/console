@@ -102,6 +102,45 @@ async function loadEditorData(): Promise<void> {
  * @param payload 节点类型与可选落点坐标
  * @return 无返回值
  */
+/**
+ * 为新节点计算画布中首个不与现有节点重叠的位置。
+ *
+ * @param existingNodes 画布已有节点列表
+ * @param preferredPosition 拖拽放置时的首选坐标（可选）
+ * @return 可用的画布坐标
+ */
+function findAvailableNodePosition(
+  existingNodes: WorkflowNode[],
+  preferredPosition?: { x: number; y: number },
+): { x: number; y: number } {
+  const isOccupied = (x: number, y: number): boolean =>
+    existingNodes.some(
+      (node) => Math.abs(node.position.x - x) < 240 && Math.abs(node.position.y - y) < 110,
+    )
+
+  if (preferredPosition && !isOccupied(preferredPosition.x, preferredPosition.y)) {
+    return preferredPosition
+  }
+
+  for (let row = 0; row < 20; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = 80 + col * 260
+      const y = 120 + row * 140
+      if (!isOccupied(x, y)) {
+        return { x, y }
+      }
+    }
+  }
+
+  return { x: 80, y: 120 + existingNodes.length * 140 }
+}
+
+/**
+ * 向画布添加新节点。
+ *
+ * @param payload 节点类型与可选放置坐标
+ * @return 无返回值
+ */
 function handleAddNode(payload: {
   type: WorkflowNodeTypeOption
   position?: { x: number; y: number }
@@ -127,10 +166,7 @@ function handleAddNode(payload: {
     typeVersion: 1,
     label: labelMap[payload.type],
     disabled: false,
-    position: payload.position ?? {
-      x: 80 + ((index - 1) % 4) * 260,
-      y: 120 + Math.floor((index - 1) / 4) * 130,
-    },
+    position: findAvailableNodePosition(nodes.value, payload.position),
     config,
   }
   nodes.value = [...nodes.value, newNode]
