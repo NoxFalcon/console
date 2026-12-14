@@ -45,7 +45,12 @@ export default {
       savedNotice: 'Saved',
       addNode: 'Add Node',
       resetView: 'Reset View',
-      emptyCanvas: 'Click a node button above to start orchestrating',
+      emptyCanvas: 'Click or drag a node from the left list to start',
+      palette: {
+        title: 'Nodes',
+        triggers: 'Triggers',
+        actions: 'Actions',
+      },
       connectHint: 'Click an input port on another node to connect, or click source port to cancel',
       nodeTypes: {
         manualTrigger: 'Manual Trigger',

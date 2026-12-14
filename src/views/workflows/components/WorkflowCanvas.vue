@@ -17,7 +17,7 @@ import { MiniMap } from '@vue-flow/minimap'
 import '@vue-flow/minimap/dist/style.css'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { WorkflowEdge, WorkflowNode } from '../../../api/workflow'
+import type { NodePosition, WorkflowEdge, WorkflowNode } from '../../../api/workflow'
 
 export type WorkflowNodeTypeOption = 'trigger.manual' | 'trigger.schedule' | 'device.shell'
 
@@ -32,7 +32,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-  'add-node': [type: WorkflowNodeTypeOption]
+  'add-node': [payload: { type: WorkflowNodeTypeOption; position?: NodePosition }]
   'select-node': [id: string]
   'open-node': [id: string]
   'move-node': [payload: { id: string; x: number; y: number }]
@@ -41,7 +41,16 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { fitView } = useVueFlow()
+const { fitView, screenToFlowCoordinate } = useVueFlow()
+
+const triggerCatalog = computed(() => [
+  { type: 'trigger.manual' as const, label: t('workflows.editor.nodeTypes.manualTrigger') },
+  { type: 'trigger.schedule' as const, label: t('workflows.editor.nodeTypes.scheduleTrigger') },
+])
+
+const actionCatalog = computed(() => [
+  { type: 'device.shell' as const, label: t('workflows.editor.nodeTypes.deviceShell') },
+])
 
 const flowNodes = computed<Node<WorkflowNode>[]>(() =>
   props.nodes.map((node) => ({
@@ -90,6 +99,47 @@ function getNodePreview(node: WorkflowNode): string {
   }
   const script = node.config?.script
   return typeof script === 'string' && script.trim() ? script.trim() : '—'
+}
+
+/**
+ * 开始从左侧列表拖拽节点，写入节点类型到拖拽传输对象。
+ *
+ * @param event 原生拖拽事件
+ * @param type 节点类型
+ * @return 无返回值
+ */
+function handlePaletteDragStart(event: DragEvent, type: WorkflowNodeTypeOption): void {
+  if (!event.dataTransfer) {
+    return
+  }
+  event.dataTransfer.setData('application/noxfalcon-node', type)
+  event.dataTransfer.effectAllowed = 'move'
+}
+
+/**
+ * 在画布接收拖放事件，换算流图坐标并创建对应类型节点。
+ *
+ * @param event 原生拖放事件
+ * @return 无返回值
+ */
+function handleCanvasDrop(event: DragEvent): void {
+  const rawType = event.dataTransfer?.getData('application/noxfalcon-node')
+  if (
+    rawType !== 'trigger.manual' &&
+    rawType !== 'trigger.schedule' &&
+    rawType !== 'device.shell'
+  ) {
+    return
+  }
+
+  const pos = screenToFlowCoordinate({ x: event.clientX, y: event.clientY })
+  emit('add-node', {
+    type: rawType,
+    position: {
+      x: Math.round(pos.x),
+      y: Math.round(pos.y),
+    },
+  })
 }
 
 /**
@@ -163,80 +213,217 @@ function handleResetView(): void {
 </script>
 
 <template>
-  <section class="canvas-shell" aria-label="Workflow Canvas">
-    <div class="canvas-toolbar">
-      <button type="button" class="toolbar-btn" @click="emit('add-node', 'trigger.manual')">
-        + {{ t('workflows.editor.nodeTypes.manualTrigger') }}
-      </button>
-      <button type="button" class="toolbar-btn" @click="emit('add-node', 'trigger.schedule')">
-        + {{ t('workflows.editor.nodeTypes.scheduleTrigger') }}
-      </button>
-      <button type="button" class="toolbar-btn" @click="emit('add-node', 'device.shell')">
-        + {{ t('workflows.editor.nodeTypes.deviceShell') }}
-      </button>
-      <button v-if="nodes.length > 0" type="button" class="toolbar-btn" @click="handleResetView">
-        {{ t('workflows.editor.resetView') }}
-      </button>
-    </div>
+  <div class="canvas-layout">
+    <aside class="node-palette" aria-label="Node Palette">
+      <div class="palette-head">{{ t('workflows.editor.palette.title') }}</div>
 
-    <div v-if="nodes.length === 0" class="canvas-empty">
-      {{ t('workflows.editor.emptyCanvas') }}
-    </div>
-
-    <VueFlow
-      :nodes="flowNodes"
-      :edges="flowEdges"
-      :min-zoom="0.3"
-      :max-zoom="2"
-      :delete-key-code="null"
-      fit-view-on-init
-      @node-drag-stop="handleNodeDragStop"
-      @node-click="handleNodeClick"
-      @node-double-click="handleNodeDoubleClick"
-      @pane-click="emit('select-node', '')"
-      @connect="handleConnect"
-      @edge-click="handleEdgeClick"
-    >
-      <Background :variant="BackgroundVariant.Dots" :gap="20" :size="1" pattern-color="#d1d5db" />
-      <MiniMap pannable zoomable />
-
-      <template #node-workflow-node="{ data }">
-        <article
-          class="node-card"
-          :class="{
-            'is-selected': data.id === selectedNodeId,
-            'is-disabled': data.disabled,
-            'is-trigger': isTriggerNode(data.type),
-          }"
+      <div class="palette-section">
+        <div class="palette-group-label">{{ t('workflows.editor.palette.triggers') }}</div>
+        <button
+          v-for="item in triggerCatalog"
+          :key="item.type"
+          type="button"
+          class="palette-item"
+          draggable="true"
+          @dragstart="handlePaletteDragStart($event, item.type)"
+          @click="emit('add-node', { type: item.type })"
         >
-          <Handle
-            v-if="!isTriggerNode(data.type)"
-            id="default"
-            type="target"
-            :position="Position.Left"
-            class="nf-handle"
-          />
-
-          <div class="node-head">
-            <span class="node-label">{{ data.label }}</span>
-            <button type="button" class="node-edit-btn" @click.stop="emit('open-node', data.id)">
-              {{ t('workflows.actions.edit') }}
-            </button>
+          <span class="palette-dot is-trigger" />
+          <div class="palette-text">
+            <span class="palette-label">{{ item.label }}</span>
+            <span class="palette-type mono">{{ item.type }}</span>
           </div>
-          <div class="node-cmd mono">{{ getNodePreview(data) }}</div>
-          <div class="node-type mono">{{ data.type }}</div>
+        </button>
+      </div>
 
-          <Handle id="default" type="source" :position="Position.Right" class="nf-handle" />
-        </article>
-      </template>
-    </VueFlow>
-  </section>
+      <div class="palette-section">
+        <div class="palette-group-label">{{ t('workflows.editor.palette.actions') }}</div>
+        <button
+          v-for="item in actionCatalog"
+          :key="item.type"
+          type="button"
+          class="palette-item"
+          draggable="true"
+          @dragstart="handlePaletteDragStart($event, item.type)"
+          @click="emit('add-node', { type: item.type })"
+        >
+          <span class="palette-dot is-action" />
+          <div class="palette-text">
+            <span class="palette-label">{{ item.label }}</span>
+            <span class="palette-type mono">{{ item.type }}</span>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <section
+      class="canvas-shell"
+      aria-label="Workflow Canvas"
+      @dragover.prevent
+      @drop="handleCanvasDrop"
+    >
+      <div v-if="nodes.length > 0" class="canvas-toolbar">
+        <button type="button" class="toolbar-btn" @click="handleResetView">
+          {{ t('workflows.editor.resetView') }}
+        </button>
+      </div>
+
+      <div v-if="nodes.length === 0" class="canvas-empty">
+        {{ t('workflows.editor.emptyCanvas') }}
+      </div>
+
+      <VueFlow
+        :nodes="flowNodes"
+        :edges="flowEdges"
+        :min-zoom="0.3"
+        :max-zoom="2"
+        :delete-key-code="null"
+        fit-view-on-init
+        @node-drag-stop="handleNodeDragStop"
+        @node-click="handleNodeClick"
+        @node-double-click="handleNodeDoubleClick"
+        @pane-click="emit('select-node', '')"
+        @connect="handleConnect"
+        @edge-click="handleEdgeClick"
+      >
+        <Background :variant="BackgroundVariant.Dots" :gap="20" :size="1" pattern-color="#d1d5db" />
+        <MiniMap pannable zoomable />
+
+        <template #node-workflow-node="{ data }">
+          <article
+            class="node-card"
+            :class="{
+              'is-selected': data.id === selectedNodeId,
+              'is-disabled': data.disabled,
+              'is-trigger': isTriggerNode(data.type),
+            }"
+          >
+            <Handle
+              v-if="!isTriggerNode(data.type)"
+              id="default"
+              type="target"
+              :position="Position.Left"
+              class="nf-handle"
+            />
+
+            <div class="node-head">
+              <span class="node-label">{{ data.label }}</span>
+              <button type="button" class="node-edit-btn" @click.stop="emit('open-node', data.id)">
+                {{ t('workflows.actions.edit') }}
+              </button>
+            </div>
+            <div class="node-cmd mono">{{ getNodePreview(data) }}</div>
+            <div class="node-type mono">{{ data.type }}</div>
+
+            <Handle id="default" type="source" :position="Position.Right" class="nf-handle" />
+          </article>
+        </template>
+      </VueFlow>
+    </section>
+  </div>
 </template>
 
 <style scoped>
+.canvas-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+
+.node-palette {
+  width: 224px;
+  flex-shrink: 0;
+  padding: 16px;
+  background-color: #ffffff;
+  border-right: 1px solid #e5e7eb;
+  overflow-y: auto;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.palette-head {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.palette-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.palette-group-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.palette-item {
+  width: 100%;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #fafafa;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  text-align: left;
+  cursor: grab;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.palette-item:hover {
+  background-color: #ffffff;
+  border-color: #d1d5db;
+}
+
+.palette-item:active {
+  cursor: grabbing;
+}
+
+.palette-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.palette-dot.is-trigger {
+  background-color: #d97706;
+}
+
+.palette-dot.is-action {
+  background-color: #2563eb;
+}
+
+.palette-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.palette-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #111827;
+}
+
+.palette-type {
+  font-size: 11px;
+  color: #6b7280;
+}
+
 .canvas-shell {
   position: relative;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   background-color: #fafafa;
 }
@@ -244,28 +431,30 @@ function handleResetView(): void {
 .canvas-toolbar {
   position: absolute;
   top: 16px;
-  left: 16px;
+  right: 16px;
   z-index: 5;
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
 .toolbar-btn {
-  height: 32px;
+  height: 30px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  color: #111827;
+  color: #374151;
   background-color: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   cursor: pointer;
-  transition: border-color 120ms ease-out;
+  transition:
+    border-color 120ms ease-out,
+    color 120ms ease-out;
 }
 
 .toolbar-btn:hover {
+  color: #111827;
   border-color: #d1d5db;
 }
 

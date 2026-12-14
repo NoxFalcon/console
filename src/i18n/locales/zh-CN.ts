@@ -45,7 +45,12 @@ export default {
       savedNotice: '已保存',
       addNode: '添加节点',
       resetView: '重置视图',
-      emptyCanvas: '点击左上角按钮添加节点开始编排',
+      emptyCanvas: '从左侧节点列表点击或拖拽节点开始编排',
+      palette: {
+        title: '节点列表',
+        triggers: '触发器',
+        actions: '执行动作',
+      },
       connectHint: '点击目标节点左侧端口完成连线，再次点击源端口取消',
       nodeTypes: {
         manualTrigger: '手动触发',

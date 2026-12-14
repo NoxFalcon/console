@@ -77,10 +77,13 @@ async function loadEditorData(): Promise<void> {
 /**
  * 向画布追加指定类型的新节点并弹出配置窗口。
  *
- * @param nodeType 目标节点类型
+ * @param payload 节点类型与可选落点坐标
  * @return 无返回值
  */
-function handleAddNode(nodeType: WorkflowNodeTypeOption): void {
+function handleAddNode(payload: {
+  type: WorkflowNodeTypeOption
+  position?: { x: number; y: number }
+}): void {
   const index = nodes.value.length + 1
   const id = `node-${Date.now().toString(36)}-${index}`
   const labelMap: Record<WorkflowNodeTypeOption, string> = {
@@ -89,15 +92,15 @@ function handleAddNode(nodeType: WorkflowNodeTypeOption): void {
     'device.shell': `${t('workflows.editor.nodeTypes.deviceShell')} ${index}`,
   }
   const config: Record<string, unknown> =
-    nodeType === 'trigger.schedule' ? { cron: '0 */5 * * * *' } : {}
+    payload.type === 'trigger.schedule' ? { cron: '0 */5 * * * *' } : {}
 
   const newNode: WorkflowNode = {
     id,
-    type: nodeType,
+    type: payload.type,
     typeVersion: 1,
-    label: labelMap[nodeType],
+    label: labelMap[payload.type],
     disabled: false,
-    position: {
+    position: payload.position ?? {
       x: 80 + ((index - 1) % 4) * 260,
       y: 120 + Math.floor((index - 1) / 4) * 130,
     },
