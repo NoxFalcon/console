@@ -29,6 +29,11 @@ export interface WorkflowSummary {
   id: string
   name: string
   description: string | null
+  active: boolean
+  nodeCount: number
+  triggerTypes: string[]
+  lastRunStatus: string | null
+  lastRunAt: number | null
   updatedAt: number
 }
 
@@ -36,6 +41,7 @@ export interface WorkflowDetail {
   id: string
   name: string
   description: string | null
+  active: boolean
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
   createdAt: number
@@ -47,6 +53,28 @@ export interface SaveWorkflowRequest {
   description?: string | null
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  active?: boolean
+}
+
+export interface WorkflowNodePropertySchema {
+  name: string
+  label: string
+  type: string
+  required: boolean
+  defaultValue: unknown
+  description: string
+  placeholder: string | null
+}
+
+export interface WorkflowNodeTypeDescriptor {
+  type: string
+  kind: 'TRIGGER' | 'ACTION'
+  typeVersion: number
+  displayName: string
+  description: string
+  inputs: string[]
+  outputs: string[]
+  properties: WorkflowNodePropertySchema[]
 }
 
 export interface WorkflowNodeRun {
@@ -96,6 +124,18 @@ export interface WorkflowRunEvent {
   error?: string | null
   startedAt?: number | null
   finishedAt?: number | null
+}
+
+/**
+ * 查询工作流内置节点类型目录与参数 Schema。
+ *
+ * @return 节点类型元数据列表
+ */
+export function listWorkflowNodeTypes(): Promise<WorkflowNodeTypeDescriptor[]> {
+  return request<WorkflowNodeTypeDescriptor[]>({
+    url: '/api/v1/workflows/node-types',
+    method: 'GET',
+  })
 }
 
 /**
@@ -166,15 +206,35 @@ export function deleteWorkflow(id: string): Promise<null> {
 }
 
 /**
+ * 快捷切换工作流启用/停用状态。
+ *
+ * @param id 工作流唯一标识
+ * @param active 目标启用状态
+ * @return 更新后的工作流详情
+ */
+export function setWorkflowActive(id: string, active: boolean): Promise<WorkflowDetail> {
+  return request<WorkflowDetail>({
+    url: `/api/v1/workflows/${encodeURIComponent(id)}/active`,
+    method: 'PATCH',
+    data: { active },
+  })
+}
+
+/**
  * 查询指定工作流的运行记录列表。
  *
  * @param id 工作流唯一标识
+ * @param params 可选状态筛选与条数限制
  * @return 运行摘要列表
  */
-export function listWorkflowRuns(id: string): Promise<WorkflowRunSummary[]> {
+export function listWorkflowRuns(
+  id: string,
+  params?: { status?: string; limit?: number },
+): Promise<WorkflowRunSummary[]> {
   return request<WorkflowRunSummary[]>({
     url: `/api/v1/workflows/${encodeURIComponent(id)}/runs`,
     method: 'GET',
+    params,
   })
 }
 
@@ -182,12 +242,14 @@ export function listWorkflowRuns(id: string): Promise<WorkflowRunSummary[]> {
  * 触发指定工作流运行。
  *
  * @param id 工作流唯一标识
+ * @param triggerNodeId 可选指定触发器节点 ID
  * @return 新建运行实例详情
  */
-export function triggerWorkflowRun(id: string): Promise<WorkflowRunDetail> {
+export function triggerWorkflowRun(id: string, triggerNodeId?: string): Promise<WorkflowRunDetail> {
   return request<WorkflowRunDetail>({
     url: `/api/v1/workflows/${encodeURIComponent(id)}/runs`,
     method: 'POST',
+    data: triggerNodeId ? { triggerNodeId } : {},
   })
 }
 

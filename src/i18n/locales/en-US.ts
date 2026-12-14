@@ -21,9 +21,16 @@ export default {
     triggeredNotice: 'Run triggered: {runId} ({status})',
     columns: {
       name: 'Name',
+      active: 'Active',
+      nodes: 'Nodes',
+      lastRun: 'Last Run',
       description: 'Description',
       updatedAt: 'Updated At',
       actions: 'Actions',
+    },
+    activeState: {
+      enabled: 'Active',
+      disabled: 'Inactive',
     },
     actions: {
       edit: 'Edit',

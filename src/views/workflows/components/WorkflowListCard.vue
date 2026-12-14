@@ -8,16 +8,19 @@ interface Props {
   workflows: WorkflowSummary[]
   loading?: boolean
   triggeringId?: string
+  togglingId?: string
   removingId?: string
 }
 
 withDefaults(defineProps<Props>(), {
   loading: false,
   triggeringId: '',
+  togglingId: '',
   removingId: '',
 })
 
 const emit = defineEmits<{
+  'toggle-active': [workflow: WorkflowSummary]
   trigger: [id: string]
   remove: [id: string]
 }>()
@@ -69,6 +72,9 @@ function handleConfirmRemove(id: string): void {
         <thead>
           <tr>
             <th>{{ t('workflows.columns.name') }}</th>
+            <th>{{ t('workflows.columns.active') }}</th>
+            <th>{{ t('workflows.columns.nodes') }}</th>
+            <th>{{ t('workflows.columns.lastRun') }}</th>
             <th>{{ t('workflows.columns.description') }}</th>
             <th>{{ t('workflows.columns.updatedAt') }}</th>
             <th class="col-actions">{{ t('workflows.columns.actions') }}</th>
@@ -83,6 +89,33 @@ function handleConfirmRemove(id: string): void {
               >
                 {{ workflow.name }}
               </RouterLink>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="active-pill"
+                :class="{ 'is-active': workflow.active }"
+                :disabled="togglingId === workflow.id"
+                @click="emit('toggle-active', workflow)"
+              >
+                <span class="active-dot" />
+                {{
+                  workflow.active
+                    ? t('workflows.activeState.enabled')
+                    : t('workflows.activeState.disabled')
+                }}
+              </button>
+            </td>
+            <td class="cell-meta mono tabular">{{ workflow.nodeCount }}</td>
+            <td class="cell-meta">
+              <span
+                v-if="workflow.lastRunStatus"
+                class="run-badge mono"
+                :class="`is-${workflow.lastRunStatus.toLowerCase()}`"
+              >
+                {{ workflow.lastRunStatus }}
+              </span>
+              <span v-else>—</span>
             </td>
             <td class="cell-desc">{{ workflow.description || '—' }}</td>
             <td class="cell-time mono tabular">{{ formatTimestamp(workflow.updatedAt) }}</td>
@@ -246,5 +279,63 @@ function handleConfirmRemove(id: string): void {
 .link-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.cell-meta {
+  font-size: 12px;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.active-pill.is-active {
+  color: #15803d;
+  background-color: #dcfce7;
+  border-color: #bbf7d0;
+}
+
+.active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+
+.run-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 9999px;
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+.run-badge.is-succeeded {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.run-badge.is-failed {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.run-badge.is-running {
+  background-color: #dbeafe;
+  color: #1d4ed8;
 }
 </style>

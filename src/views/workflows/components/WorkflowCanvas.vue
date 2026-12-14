@@ -17,18 +17,25 @@ import { MiniMap } from '@vue-flow/minimap'
 import '@vue-flow/minimap/dist/style.css'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { NodePosition, WorkflowEdge, WorkflowNode } from '../../../api/workflow'
+import type {
+  NodePosition,
+  WorkflowEdge,
+  WorkflowNode,
+  WorkflowNodeTypeDescriptor,
+} from '../../../api/workflow'
 
 export type WorkflowNodeTypeOption = 'trigger.manual' | 'trigger.schedule' | 'device.shell'
 
 interface Props {
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
+  nodeTypes?: WorkflowNodeTypeDescriptor[]
   selectedNodeId?: string
   nodeStatuses?: Record<string, string>
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  nodeTypes: () => [],
   selectedNodeId: '',
   nodeStatuses: () => ({}),
 })
@@ -45,14 +52,30 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { fitView, screenToFlowCoordinate } = useVueFlow()
 
-const triggerCatalog = computed(() => [
-  { type: 'trigger.manual' as const, label: t('workflows.editor.nodeTypes.manualTrigger') },
-  { type: 'trigger.schedule' as const, label: t('workflows.editor.nodeTypes.scheduleTrigger') },
-])
+const triggerCatalog = computed(() => {
+  const fromApi = props.nodeTypes.filter((item) => item.kind === 'TRIGGER')
+  if (fromApi.length > 0) {
+    return fromApi.map((item) => ({
+      type: item.type as WorkflowNodeTypeOption,
+      label: item.displayName,
+    }))
+  }
+  return [
+    { type: 'trigger.manual' as const, label: t('workflows.editor.nodeTypes.manualTrigger') },
+    { type: 'trigger.schedule' as const, label: t('workflows.editor.nodeTypes.scheduleTrigger') },
+  ]
+})
 
-const actionCatalog = computed(() => [
-  { type: 'device.shell' as const, label: t('workflows.editor.nodeTypes.deviceShell') },
-])
+const actionCatalog = computed(() => {
+  const fromApi = props.nodeTypes.filter((item) => item.kind === 'ACTION')
+  if (fromApi.length > 0) {
+    return fromApi.map((item) => ({
+      type: item.type as WorkflowNodeTypeOption,
+      label: item.displayName,
+    }))
+  }
+  return [{ type: 'device.shell' as const, label: t('workflows.editor.nodeTypes.deviceShell') }]
+})
 
 const flowNodes = computed<Node<WorkflowNode>[]>(() =>
   props.nodes.map((node) => ({

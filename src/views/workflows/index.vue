@@ -7,6 +7,7 @@ import {
   createWorkflow,
   deleteWorkflow,
   listWorkflows,
+  setWorkflowActive,
   triggerWorkflowRun,
   type WorkflowSummary,
 } from '../../api/workflow'
@@ -22,6 +23,7 @@ const runNotice = ref('')
 
 const creating = ref(false)
 const triggeringId = ref('')
+const togglingId = ref('')
 const removingId = ref('')
 
 /**
@@ -113,6 +115,34 @@ async function handleTriggerWorkflow(id: string): Promise<void> {
 }
 
 /**
+ * 快捷切换工作流启用/停用状态并原地更新列表项。
+ *
+ * @param workflow 工作流摘要项
+ * @return 无返回值
+ */
+async function handleToggleActive(workflow: WorkflowSummary): Promise<void> {
+  togglingId.value = workflow.id
+  pageError.value = ''
+
+  try {
+    const updated = await setWorkflowActive(workflow.id, !workflow.active)
+    workflows.value = workflows.value.map((item) =>
+      item.id === workflow.id
+        ? { ...item, active: updated.active, updatedAt: updated.updatedAt }
+        : item,
+    )
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      pageError.value = error.message
+    } else {
+      pageError.value = 'Failed to update workflow active state'
+    }
+  } finally {
+    togglingId.value = ''
+  }
+}
+
+/**
  * 删除指定工作流并刷新列表。
  *
  * @param id 工作流唯一标识
@@ -173,7 +203,9 @@ onMounted(() => {
       :workflows="workflows"
       :loading="loadingList"
       :triggering-id="triggeringId"
+      :toggling-id="togglingId"
       :removing-id="removingId"
+      @toggle-active="handleToggleActive"
       @trigger="handleTriggerWorkflow"
       @remove="handleRemoveWorkflow"
     />

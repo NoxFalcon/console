@@ -21,9 +21,16 @@ export default {
     triggeredNotice: '已触发运行：{runId}（{status}）',
     columns: {
       name: '名称',
+      active: '状态',
+      nodes: '节点',
+      lastRun: '最近运行',
       description: '描述',
       updatedAt: '更新时间',
       actions: '操作',
+    },
+    activeState: {
+      enabled: '已启用',
+      disabled: '已停用',
     },
     actions: {
       edit: '编辑',

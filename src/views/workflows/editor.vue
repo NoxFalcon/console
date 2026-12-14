@@ -6,11 +6,14 @@ import { listDevices, type DeviceSummary } from '../../api/device'
 import { ApiError } from '../../api/types'
 import {
   getWorkflow,
+  listWorkflowNodeTypes,
+  setWorkflowActive,
   subscribeWorkflowEvents,
   triggerWorkflowRun,
   updateWorkflow,
   type WorkflowEdge,
   type WorkflowNode,
+  type WorkflowNodeTypeDescriptor,
   type WorkflowRunEvent,
 } from '../../api/workflow'
 import logoUrl from '../../assets/logo.svg'
@@ -34,11 +37,17 @@ const statusNotice = ref('')
 
 const name = ref('')
 const description = ref<string | null>(null)
+const active = ref(true)
+const togglingActive = ref(false)
 const nodes = ref<WorkflowNode[]>([])
 const edges = ref<WorkflowEdge[]>([])
+const nodeTypes = ref<WorkflowNodeTypeDescriptor[]>([])
+const selectedTriggerNodeId = ref('')
 const selectedNodeId = ref('')
 const editingNodeId = ref('')
 const devices = ref<DeviceSummary[]>([])
+
+const triggerNodes = computed(() => nodes.value.filter((item) => item.type.startsWith('trigger.')))
 
 const editingNode = computed(
   () => nodes.value.find((item) => item.id === editingNodeId.value) ?? null,
@@ -58,15 +67,24 @@ async function loadEditorData(): Promise<void> {
   errorMessage.value = ''
 
   try {
-    const [workflow, deviceList] = await Promise.all([
+    const [workflow, deviceList, catalog] = await Promise.all([
       getWorkflow(workflowId.value),
       listDevices().catch(() => [] as DeviceSummary[]),
+      listWorkflowNodeTypes().catch(() => [] as WorkflowNodeTypeDescriptor[]),
     ])
     name.value = workflow.name
     description.value = workflow.description
+    active.value = workflow.active
     nodes.value = workflow.nodes ?? []
     edges.value = workflow.edges ?? []
     devices.value = deviceList ?? []
+    nodeTypes.value = catalog ?? []
+    if (
+      triggerNodes.value.length > 0 &&
+      !triggerNodes.value.some((n) => n.id === selectedTriggerNodeId.value)
+    ) {
+      selectedTriggerNodeId.value = triggerNodes.value[0].id
+    }
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
       errorMessage.value = error.message
@@ -226,8 +244,10 @@ async function handleSave(): Promise<void> {
       description: description.value,
       nodes: nodes.value,
       edges: edges.value,
+      active: active.value,
     })
     name.value = saved.name
+    active.value = saved.active
     statusNotice.value = t('workflows.editor.savedNotice')
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
@@ -237,6 +257,32 @@ async function handleSave(): Promise<void> {
     }
   } finally {
     saving.value = false
+  }
+}
+
+/**
+ * 快捷切换当前工作流的启用/停用状态。
+ *
+ * @return 无返回值
+ */
+async function handleToggleActive(): Promise<void> {
+  if (!workflowId.value) {
+    return
+  }
+  togglingActive.value = true
+  errorMessage.value = ''
+
+  try {
+    const updated = await setWorkflowActive(workflowId.value, !active.value)
+    active.value = updated.active
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = 'Failed to update workflow active state'
+    }
+  } finally {
+    togglingActive.value = false
   }
 }
 
@@ -255,7 +301,11 @@ async function handleTriggerRun(): Promise<void> {
   statusNotice.value = ''
 
   try {
-    const run = await triggerWorkflowRun(workflowId.value)
+    const targetTriggerId =
+      triggerNodes.value.length > 1 && selectedTriggerNodeId.value
+        ? selectedTriggerNodeId.value
+        : undefined
+    const run = await triggerWorkflowRun(workflowId.value, targetTriggerId)
     latestRunId.value = run.runId
     const seededStatuses: Record<string, string> = {}
     for (const node of run.nodes) {
@@ -394,6 +444,28 @@ onBeforeUnmount(() => {
           {{ errorMessage }}
         </span>
 
+        <button
+          type="button"
+          class="active-toggle-btn"
+          :class="{ 'is-active': active }"
+          :disabled="loading || togglingActive"
+          @click="handleToggleActive"
+        >
+          <span class="active-toggle-dot" />
+          {{ active ? t('workflows.activeState.enabled') : t('workflows.activeState.disabled') }}
+        </button>
+
+        <select
+          v-if="triggerNodes.length > 1"
+          v-model="selectedTriggerNodeId"
+          class="trigger-select"
+          :disabled="loading || triggering"
+        >
+          <option v-for="trigger in triggerNodes" :key="trigger.id" :value="trigger.id">
+            {{ trigger.label || trigger.type }}
+          </option>
+        </select>
+
         <button type="button" class="action-btn" :disabled="loading || saving" @click="handleSave">
           {{ saving ? t('workflows.editor.saving') : t('workflows.editor.save') }}
         </button>
@@ -417,6 +489,7 @@ onBeforeUnmount(() => {
         v-else-if="activeTab === 'editor'"
         :nodes="nodes"
         :edges="edges"
+        :node-types="nodeTypes"
         :selected-node-id="selectedNodeId"
         :node-statuses="liveNodeStatuses"
         @add-node="handleAddNode"
@@ -614,9 +687,49 @@ onBeforeUnmount(() => {
 }
 
 .action-btn:disabled,
-.run-btn:disabled {
+.run-btn:disabled,
+.active-toggle-btn:disabled,
+.trigger-select:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.active-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.active-toggle-btn.is-active {
+  color: #15803d;
+  background-color: #dcfce7;
+  border-color: #bbf7d0;
+}
+
+.active-toggle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+
+.trigger-select {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
 }
 
 .editor-body {
