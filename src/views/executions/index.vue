@@ -5,8 +5,11 @@ import { RouterLink } from 'vue-router'
 import { ApiError } from '../../api/types'
 import {
   cancelWorkflowRun,
+  getWorkflowRun,
   listAllWorkflowRuns,
   type GlobalWorkflowRunSummary,
+  type WorkflowNodeRun,
+  type WorkflowRunDetail,
 } from '../../api/workflow'
 
 const { t, locale } = useI18n()
@@ -15,15 +18,25 @@ const STATUS_OPTIONS = ['', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'] as co
 
 const runs = ref<GlobalWorkflowRunSummary[]>([])
 const loading = ref(false)
+const loadingDetail = ref(false)
 const cancellingId = ref('')
 const statusFilter = ref<(typeof STATUS_OPTIONS)[number]>('')
+const selectedRun = ref<GlobalWorkflowRunSummary | null>(null)
+const runDetail = ref<WorkflowRunDetail | null>(null)
+const expandedNodes = ref<Set<string>>(new Set())
 const pageError = ref('')
+
+function isActiveStatus(status: string): boolean {
+  const upper = status.toUpperCase()
+  return upper === 'RUNNING' || upper === 'PENDING' || upper === 'QUEUED'
+}
 
 function statusClass(status: string): string {
   const upper = status.toUpperCase()
   if (upper === 'SUCCEEDED') return 'is-ok'
   if (upper === 'FAILED') return 'is-err'
   if (upper === 'RUNNING') return 'is-run'
+  if (upper === 'SKIPPED') return 'is-skip'
   return 'is-off'
 }
 
@@ -39,14 +52,86 @@ function formatTimestamp(timestampSec: number): string {
   }).format(new Date(timestampSec * 1000))
 }
 
+function formatShortTime(timestampSec: number): string {
+  return new Intl.DateTimeFormat(locale.value, {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(timestampSec * 1000))
+}
+
 function formatDuration(startedAt: number, finishedAt: number | null): string {
   const end = finishedAt ?? Math.floor(Date.now() / 1000)
   const seconds = Math.max(0, end - startedAt)
   if (seconds < 60) {
     return `${seconds}s`
   }
-  const minutes = Math.floor(seconds / 60)
-  return `${minutes}m ${seconds % 60}s`
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+}
+
+function hasStepDetails(nodeRun: WorkflowNodeRun): boolean {
+  return Boolean(nodeRun.taskId || nodeRun.error || nodeRun.output)
+}
+
+function formatStepOutput(output: Record<string, unknown>): string {
+  const parts: string[] = []
+  if (typeof output.exitCode === 'number') {
+    parts.push(`${t('workflows.runs.exitCode')}: ${output.exitCode}`)
+  }
+  if (typeof output.stdout === 'string' && output.stdout.length > 0) {
+    parts.push(output.stdout.trimEnd())
+  }
+  if (typeof output.stderr === 'string' && output.stderr.length > 0) {
+    parts.push(`[stderr]\n${output.stderr.trimEnd()}`)
+  }
+  if (parts.length > 0) {
+    return parts.join('\n')
+  }
+  try {
+    return JSON.stringify(output, null, 2)
+  } catch {
+    return String(output)
+  }
+}
+
+function toggleNodeExpand(nodeId: string): void {
+  const next = new Set(expandedNodes.value)
+  if (next.has(nodeId)) {
+    next.delete(nodeId)
+  } else {
+    next.add(nodeId)
+  }
+  expandedNodes.value = next
+}
+
+async function selectRun(item: GlobalWorkflowRunSummary): Promise<void> {
+  selectedRun.value = item
+  loadingDetail.value = true
+  pageError.value = ''
+
+  try {
+    const detail = await getWorkflowRun(item.workflowId, item.runId)
+    runDetail.value = detail
+    const autoExpanded = new Set<string>()
+    for (const nodeRun of detail.nodes) {
+      if (hasStepDetails(nodeRun)) {
+        autoExpanded.add(nodeRun.nodeId)
+      }
+    }
+    expandedNodes.value = autoExpanded
+  } catch (error) {
+    runDetail.value = null
+    if (error instanceof ApiError || error instanceof Error) {
+      pageError.value = error.message
+    } else {
+      pageError.value = 'Failed to load run tasks'
+    }
+  } finally {
+    loadingDetail.value = false
+  }
 }
 
 async function loadRuns(): Promise<void> {
@@ -59,6 +144,15 @@ async function loadRuns(): Promise<void> {
         status: statusFilter.value || undefined,
         limit: 50,
       })) ?? []
+    const currentId = selectedRun.value?.runId
+    const matched = currentId ? runs.value.find((item) => item.runId === currentId) : undefined
+    const target = matched ?? runs.value[0] ?? null
+    if (target) {
+      await selectRun(target)
+    } else {
+      selectedRun.value = null
+      runDetail.value = null
+    }
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
       pageError.value = error.message
@@ -86,6 +180,9 @@ async function handleCancel(item: GlobalWorkflowRunSummary): Promise<void> {
         ? { ...row, status: updated.status, error: updated.error, finishedAt: updated.finishedAt }
         : row,
     )
+    if (runDetail.value?.runId === updated.runId) {
+      runDetail.value = updated
+    }
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
       pageError.value = error.message
@@ -134,72 +231,154 @@ onMounted(() => {
       {{ pageError }}
     </p>
 
-    <section class="list-card" aria-label="Executions">
-      <div v-if="loading && runs.length === 0" class="state-box">
-        {{ t('executions.loading') }}
-      </div>
+    <div class="exec-split">
+      <aside class="exec-sidebar" aria-label="Execution Runs">
+        <header class="sidebar-head">
+          <span class="sidebar-title">{{ t('workflows.runs.title') }}</span>
+          <span class="sidebar-count mono tabular">{{ runs.length }}</span>
+        </header>
 
-      <div v-else-if="runs.length === 0" class="state-box">
-        {{ t('executions.empty') }}
-      </div>
+        <div v-if="loading && runs.length === 0" class="state-box">
+          {{ t('executions.loading') }}
+        </div>
 
-      <div v-else class="table-wrap">
-        <table class="exec-table">
-          <thead>
-            <tr>
-              <th>{{ t('executions.columns.workflow') }}</th>
-              <th>{{ t('executions.columns.status') }}</th>
-              <th>{{ t('executions.columns.runId') }}</th>
-              <th>{{ t('executions.columns.startedAt') }}</th>
-              <th>{{ t('executions.columns.duration') }}</th>
-              <th class="col-actions">{{ t('executions.columns.actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="item in runs" :key="item.runId">
-              <td class="cell-name">
-                <RouterLink
-                  :to="{ name: 'workflow-editor', params: { id: item.workflowId } }"
-                  class="name-link"
-                >
-                  {{ item.workflowName }}
-                </RouterLink>
-              </td>
-              <td>
-                <span class="status-cell">
+        <div v-else-if="runs.length === 0" class="state-box">
+          {{ t('executions.empty') }}
+        </div>
+
+        <ul v-else class="runs-list">
+          <li v-for="item in runs" :key="item.runId">
+            <button
+              type="button"
+              class="run-item"
+              :class="{ 'is-selected': selectedRun?.runId === item.runId }"
+              @click="selectRun(item)"
+            >
+              <div class="run-item-top">
+                <span class="run-title-group">
                   <span class="status-dot" :class="statusClass(item.status)" />
-                  <span class="mono">{{ item.status }}</span>
+                  <span class="run-wf-name">{{ item.workflowName }}</span>
                 </span>
-              </td>
-              <td class="cell-id mono">{{ item.runId }}</td>
-              <td class="cell-time mono tabular">{{ formatTimestamp(item.startedAt) }}</td>
-              <td class="cell-time mono tabular">
-                {{ formatDuration(item.startedAt, item.finishedAt) }}
-              </td>
-              <td class="col-actions">
-                <div class="row-actions">
-                  <button
-                    v-if="item.status === 'RUNNING'"
-                    type="button"
-                    class="link-btn is-danger"
-                    :disabled="cancellingId === item.runId"
-                    @click="handleCancel(item)"
-                  >
-                    {{ t('workflows.runs.cancel') }}
-                  </button>
-                  <RouterLink
-                    :to="{ name: 'workflow-editor', params: { id: item.workflowId } }"
-                    class="link-btn"
-                  >
-                    {{ t('executions.openWorkflow') }}
-                  </RouterLink>
+                <span class="run-duration mono tabular">
+                  {{ formatDuration(item.startedAt, item.finishedAt) }}
+                </span>
+              </div>
+              <div class="run-item-mid">
+                <span class="run-meta-left mono">
+                  {{ item.status }} · {{ item.runId.slice(0, 8) }}
+                </span>
+                <span class="run-time mono tabular">{{ formatShortTime(item.startedAt) }}</span>
+              </div>
+            </button>
+          </li>
+        </ul>
+      </aside>
+
+      <section class="exec-detail" aria-label="Execution Tasks">
+        <div v-if="loadingDetail && !runDetail" class="state-box">
+          {{ t('workflows.runs.detailLoading') }}
+        </div>
+
+        <div v-else-if="!runDetail || !selectedRun" class="state-box">
+          {{ t('workflows.runs.selectHint') }}
+        </div>
+
+        <div v-else class="detail-content">
+          <section class="summary-card">
+            <div class="summary-top">
+              <span class="status-badge">
+                <span class="status-dot" :class="statusClass(runDetail.status)" />
+                <span class="mono">{{ runDetail.status }}</span>
+              </span>
+              <RouterLink
+                :to="{ name: 'workflow-editor', params: { id: selectedRun.workflowId } }"
+                class="wf-link"
+              >
+                {{ selectedRun.workflowName }} →
+              </RouterLink>
+              <button
+                v-if="isActiveStatus(runDetail.status)"
+                type="button"
+                class="cancel-run-btn"
+                :disabled="cancellingId === runDetail.runId"
+                @click="handleCancel(selectedRun)"
+              >
+                {{ t('workflows.runs.cancel') }}
+              </button>
+            </div>
+
+            <dl class="summary-metrics">
+              <div class="metric-item">
+                <dt>{{ t('workflows.runs.runId') }}</dt>
+                <dd class="mono">{{ runDetail.runId }}</dd>
+              </div>
+              <div class="metric-item">
+                <dt>{{ t('workflows.runs.startedAt') }}</dt>
+                <dd class="mono tabular">{{ formatTimestamp(runDetail.startedAt) }}</dd>
+              </div>
+              <div class="metric-item">
+                <dt>{{ t('workflows.runs.duration') }}</dt>
+                <dd class="mono tabular">
+                  {{ formatDuration(runDetail.startedAt, runDetail.finishedAt) }}
+                </dd>
+              </div>
+            </dl>
+
+            <p v-if="runDetail.error" class="summary-error" role="alert">
+              {{ runDetail.error }}
+            </p>
+          </section>
+
+          <section class="steps-card">
+            <header class="steps-head">
+              <h2 class="steps-title">{{ t('workflows.runs.nodesTitle') }}</h2>
+              <span class="steps-count mono tabular">{{ runDetail.nodes.length }}</span>
+            </header>
+
+            <div v-if="runDetail.nodes.length === 0" class="state-box">
+              {{ t('workflows.runs.noNodes') }}
+            </div>
+
+            <ul v-else class="steps-list">
+              <li v-for="nodeRun in runDetail.nodes" :key="nodeRun.nodeId" class="step-item">
+                <button
+                  type="button"
+                  class="step-header"
+                  :disabled="!hasStepDetails(nodeRun)"
+                  @click="toggleNodeExpand(nodeRun.nodeId)"
+                >
+                  <div class="step-left">
+                    <span class="status-dot" :class="statusClass(nodeRun.status)" />
+                    <span class="step-name mono">{{ nodeRun.nodeId }}</span>
+                    <span class="step-type mono">{{ nodeRun.nodeType }}</span>
+                  </div>
+
+                  <div class="step-right">
+                    <span class="step-status mono">{{ nodeRun.status }}</span>
+                    <span v-if="nodeRun.startedAt !== null" class="step-duration mono tabular">
+                      {{ formatDuration(nodeRun.startedAt, nodeRun.finishedAt) }}
+                    </span>
+                  </div>
+                </button>
+
+                <div
+                  v-if="expandedNodes.has(nodeRun.nodeId) && hasStepDetails(nodeRun)"
+                  class="step-details"
+                >
+                  <div v-if="nodeRun.taskId" class="step-task mono">
+                    {{ t('workflows.runs.taskId') }}: {{ nodeRun.taskId }}
+                  </div>
+                  <p v-if="nodeRun.error" class="step-error">{{ nodeRun.error }}</p>
+                  <pre v-if="nodeRun.output" class="step-output mono">{{
+                    formatStepOutput(nodeRun.output)
+                  }}</pre>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -287,77 +466,329 @@ onMounted(() => {
   border-radius: 6px;
 }
 
-.list-card {
+.exec-split {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.exec-sidebar,
+.summary-card,
+.steps-card {
   background-color: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
   overflow: hidden;
 }
 
-.state-box {
-  padding: 40px 24px;
-  text-align: center;
-  font-size: 13px;
-  color: #6b7280;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.exec-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.exec-table th {
-  padding: 12px 20px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #6b7280;
+.sidebar-head {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   background-color: #fafafa;
   border-bottom: 1px solid #e5e7eb;
 }
 
-.exec-table td {
-  padding: 13px 20px;
+.sidebar-title {
   font-size: 13px;
-  color: #374151;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.exec-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.cell-name {
-  font-weight: 500;
+  font-weight: 600;
   color: #111827;
 }
 
-.name-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.name-link:hover {
-  color: #2563eb;
-}
-
-.cell-id {
+.sidebar-count {
   font-size: 12px;
   color: #6b7280;
-  max-width: 240px;
+}
+
+.runs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 620px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+
+.runs-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.runs-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.runs-list::-webkit-scrollbar-thumb {
+  background-color: #d1d5db;
+  border-radius: 9999px;
+}
+
+.runs-list li + li {
+  border-top: 1px solid #f3f4f6;
+}
+
+.run-item {
+  width: 100%;
+  padding: 11px 14px 11px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.run-item:hover {
+  background-color: #f9fafb;
+}
+
+.run-item.is-selected {
+  background-color: #eff6ff;
+  border-left-color: #2563eb;
+}
+
+.run-item-top,
+.run-item-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.run-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.run-wf-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #111827;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cell-time {
+.run-item.is-selected .run-wf-name {
+  font-weight: 600;
+}
+
+.run-duration {
+  font-size: 11px;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.run-meta-left {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.run-time {
+  font-size: 11px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.exec-detail {
+  min-width: 0;
+}
+
+.detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.summary-card {
+  padding: 16px 20px;
+}
+
+.summary-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: #f3f4f6;
+  border-radius: 9999px;
+}
+
+.wf-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.wf-link:hover {
+  text-decoration: underline;
+}
+
+.cancel-run-btn {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #dc2626;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.summary-metrics {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metric-item dt {
+  font-size: 11px;
+  color: #6b7280;
+  margin-bottom: 2px;
+}
+
+.metric-item dd {
+  margin: 0;
+  font-size: 12px;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-error {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #dc2626;
+  background-color: #fef2f2;
+  border-radius: 6px;
+}
+
+.steps-head {
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #fafafa;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.steps-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.steps-count {
   font-size: 12px;
   color: #6b7280;
-  white-space: nowrap;
+}
+
+.steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-item + .step-item {
+  border-top: 1px solid #e5e7eb;
+}
+
+.step-header {
+  width: 100%;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.step-header:disabled {
+  cursor: default;
+}
+
+.step-left,
+.step-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.step-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.step-type {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.step-status,
+.step-duration {
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.step-details {
+  padding: 0 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.step-task {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.step-error {
+  margin: 0;
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.step-output {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f9fafb;
+  background-color: #111827;
+  border-radius: 6px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.state-box {
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: #6b7280;
 }
 
 .status-cell {
@@ -386,29 +817,14 @@ onMounted(() => {
   background-color: #2563eb;
 }
 
-.col-actions {
-  text-align: right;
-  white-space: nowrap;
+.status-dot.is-skip {
+  background-color: transparent;
+  border: 1.5px solid #9ca3af;
 }
 
-.row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.link-btn {
-  padding: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: #2563eb;
-  background: transparent;
-  border: none;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.link-btn.is-danger {
-  color: #dc2626;
+@media (max-width: 960px) {
+  .exec-split {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
