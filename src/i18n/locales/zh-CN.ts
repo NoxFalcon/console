@@ -37,7 +37,7 @@ export default {
       devicesOnline: '在线设备',
       devicesTotal: '共 {total} 台已注册',
       activeWorkflows: '已启用工作流',
-      workflowsMeta: '共 {total} 个 · 定时 {scheduled} 个',
+      workflowsMeta: '含定时调度 {scheduled} 个',
       recentSucceeded: '近期成功运行',
       recentTotal: '最近 {total} 次采样',
       recentFailed: '近期失败 / 运行中',

@@ -37,7 +37,7 @@ export default {
       devicesOnline: 'Online Devices',
       devicesTotal: '{total} registered total',
       activeWorkflows: 'Active Workflows',
-      workflowsMeta: '{total} total · {scheduled} scheduled',
+      workflowsMeta: '{scheduled} scheduled',
       recentSucceeded: 'Recent Succeeded',
       recentTotal: 'Last {total} runs sampled',
       recentFailed: 'Recent Failed / Running',

@@ -92,10 +92,7 @@ onMounted(() => {
 <template>
   <div>
     <header class="overview-header">
-      <div>
-        <h1 class="overview-title">{{ t('overview.title') }}</h1>
-        <p class="overview-subtitle">{{ t('overview.subtitle') }}</p>
-      </div>
+      <h1 class="overview-title">{{ t('overview.title') }}</h1>
 
       <button type="button" class="refresh-btn" :disabled="loading" @click="loadOverview">
         {{ t('overview.refresh') }}
@@ -112,9 +109,6 @@ onMounted(() => {
         <div class="kpi-value mono tabular">
           {{ onlineDevicesCount }}<span class="kpi-total"> / {{ devices.length }}</span>
         </div>
-        <div class="kpi-meta">
-          {{ t('overview.cards.devicesTotal', { total: devices.length }) }}
-        </div>
       </RouterLink>
 
       <RouterLink :to="{ name: 'workflows' }" class="kpi-card">
@@ -125,7 +119,6 @@ onMounted(() => {
         <div class="kpi-meta">
           {{
             t('overview.cards.workflowsMeta', {
-              total: workflows.length,
               scheduled: scheduledWorkflowsCount,
             })
           }}
@@ -260,14 +253,14 @@ onMounted(() => {
 <style scoped>
 .overview-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 20px;
 }
 
 .overview-title {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 20px;
   font-weight: 600;
   color: #111827;
