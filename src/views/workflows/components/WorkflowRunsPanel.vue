@@ -606,7 +606,6 @@ onBeforeUnmount(() => {
               </span>
             </div>
             <div class="run-item-bottom">
-              <span class="run-item-id mono">{{ item.runId }}</span>
               <span class="run-time mono tabular">{{ formatTimestamp(item.startedAt) }}</span>
             </div>
           </button>
@@ -634,7 +633,6 @@ onBeforeUnmount(() => {
               <span class="status-dot" :class="statusClass(runDetail.status)" />
               <span class="mono">{{ runDetail.status }}</span>
             </span>
-            <span class="summary-id mono">{{ runDetail.runId }}</span>
             <button
               v-if="isActiveStatus(runDetail.status)"
               type="button"
@@ -650,12 +648,6 @@ onBeforeUnmount(() => {
             <div class="metric-item">
               <dt>{{ t('workflows.runs.startedAt') }}</dt>
               <dd class="mono tabular">{{ formatTimestamp(runDetail.startedAt) }}</dd>
-            </div>
-            <div class="metric-item">
-              <dt>{{ t('workflows.runs.finishedAt') }}</dt>
-              <dd class="mono tabular">
-                {{ runDetail.finishedAt !== null ? formatTimestamp(runDetail.finishedAt) : '—' }}
-              </dd>
             </div>
             <div class="metric-item">
               <dt>{{ t('workflows.runs.duration') }}</dt>
@@ -905,7 +897,7 @@ onBeforeUnmount(() => {
 .summary-metrics {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 

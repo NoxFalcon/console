@@ -347,9 +347,7 @@ onMounted(() => {
                 </span>
               </div>
               <div class="run-item-mid">
-                <span class="run-meta-left mono">
-                  {{ item.status }} · {{ item.runId.slice(0, 8) }}
-                </span>
+                <span class="run-meta-left mono">{{ item.status }}</span>
                 <span class="run-time mono tabular">{{ formatShortTime(item.startedAt) }}</span>
               </div>
             </button>
@@ -391,10 +389,6 @@ onMounted(() => {
             </div>
 
             <dl class="summary-metrics">
-              <div class="metric-item">
-                <dt>{{ t('workflows.runs.runId') }}</dt>
-                <dd class="mono">{{ runDetail.runId }}</dd>
-              </div>
               <div class="metric-item">
                 <dt>{{ t('workflows.runs.startedAt') }}</dt>
                 <dd class="mono tabular">{{ formatTimestamp(runDetail.startedAt) }}</dd>
@@ -746,7 +740,7 @@ onMounted(() => {
 .summary-metrics {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
