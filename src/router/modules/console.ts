@@ -4,6 +4,7 @@ import DeviceDetailPage from '../../views/devices/detail.vue'
 import DevicesPage from '../../views/devices/index.vue'
 import HomePage from '../../views/home/index.vue'
 import SettingsPage from '../../views/settings/index.vue'
+import WorkflowsPage from '../../views/workflows/index.vue'
 
 export const consoleRoutes: RouteRecordRaw[] = [
   {
@@ -16,6 +17,12 @@ export const consoleRoutes: RouteRecordRaw[] = [
         name: 'home',
         component: HomePage,
         meta: { nav: 'overview' },
+      },
+      {
+        path: 'workflows',
+        name: 'workflows',
+        component: WorkflowsPage,
+        meta: { nav: 'workflows' },
       },
       {
         path: 'devices',
