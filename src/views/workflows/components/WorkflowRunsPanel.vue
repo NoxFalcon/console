@@ -54,6 +54,9 @@ function statusClass(status: string): string {
   if (upper === 'FAILED' || upper === 'ERROR') {
     return 'is-err'
   }
+  if (upper === 'SKIPPED') {
+    return 'is-skip'
+  }
   if (isActiveStatus(upper)) {
     return 'is-run'
   }
@@ -287,7 +290,12 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-else class="nodes-list">
-            <article v-for="nodeRun in runDetail.nodes" :key="nodeRun.nodeId" class="node-run-card">
+            <article
+              v-for="nodeRun in runDetail.nodes"
+              :key="nodeRun.nodeId"
+              class="node-run-card"
+              :class="{ 'is-skipped': nodeRun.status.toUpperCase() === 'SKIPPED' }"
+            >
               <header class="node-run-head">
                 <div class="node-run-id">
                   <span class="mono">{{ nodeRun.nodeId }}</span>
@@ -525,6 +533,11 @@ onBeforeUnmount(() => {
   border-radius: 8px;
 }
 
+.node-run-card.is-skipped {
+  background-color: #fafafa;
+  opacity: 0.72;
+}
+
 .node-run-head {
   display: flex;
   align-items: center;
@@ -608,6 +621,11 @@ onBeforeUnmount(() => {
 
 .status-dot.is-err {
   background-color: #dc2626;
+}
+
+.status-dot.is-skip {
+  background-color: transparent;
+  border: 1.5px solid #9ca3af;
 }
 
 .status-dot.is-off {
