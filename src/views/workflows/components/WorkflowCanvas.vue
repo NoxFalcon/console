@@ -27,7 +27,12 @@ const { t } = useI18n()
 const NODE_WIDTH = 220
 const PORT_OFFSET_Y = 44
 
+const canvasRef = ref<HTMLElement | null>(null)
 const connectingFromId = ref('')
+const draftPointer = ref<{ x: number; y: number } | null>(null)
+const portDragMoved = ref(false)
+const portDragStart = ref<{ clientX: number; clientY: number } | null>(null)
+
 const draggingState = ref<{
   id: string
   startClientX: number
@@ -44,6 +49,33 @@ const nodeMap = computed(() => {
   return map
 })
 
+const svgBounds = computed(() => {
+  let maxX = 0
+  let maxY = 0
+  for (const node of props.nodes) {
+    maxX = Math.max(maxX, node.position.x + NODE_WIDTH + 120)
+    maxY = Math.max(maxY, node.position.y + 180)
+  }
+  return {
+    minWidth: `${maxX}px`,
+    minHeight: `${maxY}px`,
+  }
+})
+
+/**
+ * 计算两点间的水平三次贝塞尔曲线路径。
+ *
+ * @param x1 起点 X
+ * @param y1 起点 Y
+ * @param x2 终点 X
+ * @param y2 终点 Y
+ * @return SVG path d 字符串
+ */
+function buildBezierPath(x1: number, y1: number, x2: number, y2: number): string {
+  const dx = Math.max(48, Math.abs(x2 - x1) * 0.5)
+  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+}
+
 const edgePaths = computed(() => {
   return props.edges
     .map((edge) => {
@@ -53,19 +85,53 @@ const edgePaths = computed(() => {
         return null
       }
 
-      const x1 = source.position.x + NODE_WIDTH
-      const y1 = source.position.y + PORT_OFFSET_Y
-      const x2 = target.position.x
-      const y2 = target.position.y + PORT_OFFSET_Y
-      const dx = Math.max(48, Math.abs(x2 - x1) * 0.5)
-
       return {
         id: edge.id,
-        d: `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`,
+        d: buildBezierPath(
+          source.position.x + NODE_WIDTH,
+          source.position.y + PORT_OFFSET_Y,
+          target.position.x,
+          target.position.y + PORT_OFFSET_Y,
+        ),
       }
     })
     .filter((item): item is { id: string; d: string } => item !== null)
 })
+
+const draftEdgePath = computed(() => {
+  if (!connectingFromId.value || !draftPointer.value) {
+    return ''
+  }
+  const source = nodeMap.value.get(connectingFromId.value)
+  if (!source) {
+    return ''
+  }
+  return buildBezierPath(
+    source.position.x + NODE_WIDTH,
+    source.position.y + PORT_OFFSET_Y,
+    draftPointer.value.x,
+    draftPointer.value.y,
+  )
+})
+
+/**
+ * 将浏览器视口坐标换算为画布内部坐标（含滚动偏移）。
+ *
+ * @param clientX 视口 X 坐标
+ * @param clientY 视口 Y 坐标
+ * @return 画布内部坐标
+ */
+function toCanvasPoint(clientX: number, clientY: number): { x: number; y: number } {
+  const el = canvasRef.value
+  if (!el) {
+    return { x: clientX, y: clientY }
+  }
+  const rect = el.getBoundingClientRect()
+  return {
+    x: clientX - rect.left + el.scrollLeft,
+    y: clientY - rect.top + el.scrollTop,
+  }
+}
 
 /**
  * 读取节点配置中的命令摘要用于画布卡片预览。
@@ -99,8 +165,8 @@ function handleNodePointerDown(event: PointerEvent, node: WorkflowNode): void {
     originY: node.position.y,
   }
 
-  window.addEventListener('pointermove', handleWindowPointerMove)
-  window.addEventListener('pointerup', handleWindowPointerUp)
+  window.addEventListener('pointermove', handleNodePointerMove)
+  window.addEventListener('pointerup', handleNodePointerUp)
 }
 
 /**
@@ -109,7 +175,7 @@ function handleNodePointerDown(event: PointerEvent, node: WorkflowNode): void {
  * @param event 指针移动事件
  * @return 无返回值
  */
-function handleWindowPointerMove(event: PointerEvent): void {
+function handleNodePointerMove(event: PointerEvent): void {
   if (!draggingState.value) {
     return
   }
@@ -134,24 +200,90 @@ function handleWindowPointerMove(event: PointerEvent): void {
  *
  * @return 无返回值
  */
-function handleWindowPointerUp(): void {
+function handleNodePointerUp(): void {
   draggingState.value = null
-  window.removeEventListener('pointermove', handleWindowPointerMove)
-  window.removeEventListener('pointerup', handleWindowPointerUp)
+  window.removeEventListener('pointermove', handleNodePointerMove)
+  window.removeEventListener('pointerup', handleNodePointerUp)
 }
 
 /**
- * 点击输出端口开始或取消连线。
+ * 从输出端口按下开始拖拽连线（若未发生有效移动则视为点击连线）。
  *
+ * @param event 指针按下事件
  * @param nodeId 源节点标识
  * @return 无返回值
  */
-function handleOutputPortClick(nodeId: string): void {
-  connectingFromId.value = connectingFromId.value === nodeId ? '' : nodeId
+function handleOutputPortPointerDown(event: PointerEvent, nodeId: string): void {
+  if (connectingFromId.value === nodeId && !portDragStart.value) {
+    connectingFromId.value = ''
+    draftPointer.value = null
+    return
+  }
+
+  connectingFromId.value = nodeId
+  portDragMoved.value = false
+  portDragStart.value = { clientX: event.clientX, clientY: event.clientY }
+  draftPointer.value = toCanvasPoint(event.clientX, event.clientY)
+
+  window.addEventListener('pointermove', handlePortPointerMove)
+  window.addEventListener('pointerup', handlePortPointerUp)
 }
 
 /**
- * 点击输入端口完成连线。
+ * 拖拽连线过程中更新预览曲线终点坐标。
+ *
+ * @param event 指针移动事件
+ * @return 无返回值
+ */
+function handlePortPointerMove(event: PointerEvent): void {
+  if (!connectingFromId.value || !portDragStart.value) {
+    return
+  }
+
+  const distance = Math.hypot(
+    event.clientX - portDragStart.value.clientX,
+    event.clientY - portDragStart.value.clientY,
+  )
+  if (distance >= 4) {
+    portDragMoved.value = true
+  }
+  draftPointer.value = toCanvasPoint(event.clientX, event.clientY)
+}
+
+/**
+ * 松开鼠标时检测落点是否命中目标输入端口或目标节点卡片，命中则完成连线。
+ *
+ * @param event 指针松开事件
+ * @return 无返回值
+ */
+function handlePortPointerUp(event: PointerEvent): void {
+  window.removeEventListener('pointermove', handlePortPointerMove)
+  window.removeEventListener('pointerup', handlePortPointerUp)
+
+  const wasDragged = portDragMoved.value
+  portDragStart.value = null
+  portDragMoved.value = false
+  draftPointer.value = null
+
+  if (!wasDragged || !connectingFromId.value) {
+    return
+  }
+
+  const hitEl = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null
+  const targetNodeEl = hitEl?.closest('[data-node-id]') as HTMLElement | null
+  const targetId = targetNodeEl?.dataset.nodeId
+
+  if (targetId && targetId !== connectingFromId.value) {
+    emit('connect', {
+      source: connectingFromId.value,
+      target: targetId,
+    })
+  }
+  connectingFromId.value = ''
+}
+
+/**
+ * 点击输入端口完成点击式连线。
  *
  * @param targetId 目标节点标识
  * @return 无返回值
@@ -159,6 +291,7 @@ function handleOutputPortClick(nodeId: string): void {
 function handleInputPortClick(targetId: string): void {
   if (!connectingFromId.value || connectingFromId.value === targetId) {
     connectingFromId.value = ''
+    draftPointer.value = null
     return
   }
 
@@ -167,15 +300,34 @@ function handleInputPortClick(targetId: string): void {
     target: targetId,
   })
   connectingFromId.value = ''
+  draftPointer.value = null
+}
+
+/**
+ * 点击画布空白处取消选中与连线状态。
+ *
+ * @return 无返回值
+ */
+function handleCanvasClick(): void {
+  connectingFromId.value = ''
+  draftPointer.value = null
+  emit('select-node', '')
 }
 
 onBeforeUnmount(() => {
-  handleWindowPointerUp()
+  handleNodePointerUp()
+  window.removeEventListener('pointermove', handlePortPointerMove)
+  window.removeEventListener('pointerup', handlePortPointerUp)
 })
 </script>
 
 <template>
-  <section class="canvas-shell" aria-label="Workflow Canvas" @click.self="emit('select-node', '')">
+  <section
+    ref="canvasRef"
+    class="canvas-shell"
+    aria-label="Workflow Canvas"
+    @click.self="handleCanvasClick"
+  >
     <div class="canvas-toolbar">
       <button type="button" class="add-node-btn" @click="emit('add-node')">
         + {{ t('workflows.editor.addNode') }}
@@ -189,7 +341,7 @@ onBeforeUnmount(() => {
       {{ t('workflows.editor.emptyCanvas') }}
     </div>
 
-    <svg class="edge-layer" aria-hidden="true">
+    <svg class="edge-layer" :style="svgBounds" aria-hidden="true">
       <path
         v-for="edge in edgePaths"
         :key="edge.id"
@@ -197,11 +349,13 @@ onBeforeUnmount(() => {
         class="edge-path"
         @click.stop="emit('remove-edge', edge.id)"
       />
+      <path v-if="draftEdgePath" :d="draftEdgePath" class="edge-draft" />
     </svg>
 
     <article
       v-for="node in nodes"
       :key="node.id"
+      :data-node-id="node.id"
       class="node-card"
       :class="{ 'is-selected': node.id === selectedNodeId, 'is-disabled': node.disabled }"
       :style="{ left: `${node.position.x}px`, top: `${node.position.y}px` }"
@@ -230,7 +384,7 @@ onBeforeUnmount(() => {
         class="port-dot is-output"
         :class="{ 'is-active': connectingFromId === node.id }"
         aria-label="Output port"
-        @click.stop="handleOutputPortClick(node.id)"
+        @pointerdown.stop="handleOutputPortPointerDown($event, node.id)"
       />
     </article>
   </section>
@@ -298,7 +452,8 @@ onBeforeUnmount(() => {
 
 .edge-layer {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
@@ -307,7 +462,7 @@ onBeforeUnmount(() => {
 .edge-path {
   fill: none;
   stroke: #9ca3af;
-  stroke-width: 1.75;
+  stroke-width: 2;
   pointer-events: stroke;
   cursor: pointer;
   transition: stroke 120ms ease-out;
@@ -315,6 +470,13 @@ onBeforeUnmount(() => {
 
 .edge-path:hover {
   stroke: #dc2626;
+}
+
+.edge-draft {
+  fill: none;
+  stroke: #2563eb;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
 }
 
 .node-card {
@@ -391,24 +553,26 @@ onBeforeUnmount(() => {
 
 .port-dot {
   position: absolute;
-  top: 38px;
-  width: 12px;
-  height: 12px;
+  top: 37px;
+  width: 14px;
+  height: 14px;
   padding: 0;
   background-color: #ffffff;
   border: 1.5px solid #9ca3af;
   border-radius: 9999px;
   cursor: crosshair;
+  z-index: 4;
 }
 
 .port-dot.is-input {
-  left: -6px;
+  left: -7px;
 }
 
 .port-dot.is-output {
-  right: -6px;
+  right: -7px;
 }
 
+.port-dot:hover,
 .port-dot.is-active,
 .port-dot.is-targetable {
   border-color: #2563eb;
