@@ -12,7 +12,18 @@ import {
   type WorkflowRunDetail,
 } from '../../api/workflow'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
+
+/**
+ * 将运行状态枚举值转换为本地化显示文本。
+ *
+ * @param status 状态字符串
+ * @return 本地化状态文案
+ */
+function formatRunStatus(status: string): string {
+  const key = `runStatus.${status.toUpperCase()}`
+  return te(key) ? t(key) : status
+}
 
 const STATUS_OPTIONS = ['', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED'] as const
 
@@ -375,7 +386,9 @@ onBeforeUnmount(() => {
     <header class="exec-header">
       <div class="header-left">
         <h1 class="exec-title">{{ t('executions.title') }}</h1>
-        <span class="exec-count tabular">{{ t('executions.count', { count: runs.length }) }}</span>
+        <span class="exec-count tabular">{{
+          t('executions.count', { count: runs.length }, runs.length)
+        }}</span>
       </div>
 
       <div class="header-actions">
@@ -444,7 +457,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="run-item-mid">
                 <span class="run-meta-left">
-                  <span class="mono">{{ item.status }}</span>
+                  <span>{{ formatRunStatus(item.status) }}</span>
                   <template v-if="item.triggerType">
                     · {{ formatTriggerType(item.triggerType) }}
                   </template>
@@ -473,7 +486,7 @@ onBeforeUnmount(() => {
                 <span v-if="runDetail.runName || runDetail.runNumber" class="summary-run-name">
                   {{ runDetail.runName || `#${runDetail.runNumber}` }}
                 </span>
-                <span class="mono">{{ runDetail.status }}</span>
+                <span>{{ formatRunStatus(runDetail.status) }}</span>
               </span>
               <RouterLink
                 :to="{ name: 'workflow-editor', params: { id: selectedRun.workflowId } }"

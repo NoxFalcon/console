@@ -177,7 +177,7 @@ onMounted(() => {
       <div class="header-left">
         <h1 class="workflows-title">{{ t('workflows.title') }}</h1>
         <span class="workflows-count tabular">
-          {{ t('workflows.count', { count: workflows.length }) }}
+          {{ t('workflows.count', { count: workflows.length }, workflows.length) }}
         </span>
       </div>
 

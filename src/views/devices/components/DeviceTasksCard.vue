@@ -11,7 +11,18 @@ withDefaults(defineProps<Props>(), {
   loading: false,
 })
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
+
+/**
+ * 将设备任务状态枚举值转换为本地化显示文本。
+ *
+ * @param status 任务状态字符串
+ * @return 本地化状态文案
+ */
+function formatTaskStatus(status: string): string {
+  const key = `runStatus.${status.toUpperCase()}`
+  return te(key) ? t(key) : status
+}
 
 /**
  * 映射设备任务状态为视觉样式类名。
@@ -93,7 +104,7 @@ function formatDuration(createdAt: number, finishedAt: number | null): string {
           <tr v-for="task in tasks" :key="task.taskId">
             <td>
               <span class="status-pill" :class="statusClass(task.status)">
-                {{ task.status }}
+                {{ formatTaskStatus(task.status) }}
               </span>
             </td>
             <td class="cell-script">

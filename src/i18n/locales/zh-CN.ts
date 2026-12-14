@@ -2,6 +2,15 @@ export default {
   app: {
     name: 'NoxFalcon Console',
   },
+  runStatus: {
+    PENDING: '等待中',
+    DISPATCHED: '已下发',
+    RUNNING: '运行中',
+    SUCCEEDED: '成功',
+    FAILED: '失败',
+    SKIPPED: '已跳过',
+    CANCELLED: '已取消',
+  },
   nav: {
     overview: '概览',
     workflows: '工作流',

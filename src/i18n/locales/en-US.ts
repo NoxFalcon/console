@@ -2,6 +2,15 @@ export default {
   app: {
     name: 'NoxFalcon Console',
   },
+  runStatus: {
+    PENDING: 'Pending',
+    DISPATCHED: 'Dispatched',
+    RUNNING: 'Running',
+    SUCCEEDED: 'Succeeded',
+    FAILED: 'Failed',
+    SKIPPED: 'Skipped',
+    CANCELLED: 'Cancelled',
+  },
   nav: {
     overview: 'Overview',
     workflows: 'Workflows',
@@ -12,7 +21,7 @@ export default {
   },
   executions: {
     title: 'Executions',
-    count: '{count} runs',
+    count: '{count} run | {count} runs',
     allStatuses: 'All',
     refresh: 'Refresh',
     loading: 'Loading executions...',
@@ -39,7 +48,7 @@ export default {
       activeWorkflows: 'Active Workflows',
       workflowsMeta: '{scheduled} scheduled',
       recentSucceeded: 'Recent Succeeded',
-      recentTotal: 'Last {total} runs sampled',
+      recentTotal: 'Last {total} run sampled | Last {total} runs sampled',
       recentFailed: 'Recent Failed / Running',
       runningHint: '{running} running now',
     },
@@ -56,7 +65,7 @@ export default {
   },
   workflows: {
     title: 'Workflows',
-    count: '{count} workflows',
+    count: '{count} workflow | {count} workflows',
     refresh: 'Refresh',
     create: 'New Workflow',
     creating: 'Creating...',

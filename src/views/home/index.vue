@@ -12,7 +12,18 @@ import {
 } from '../../api/workflow'
 import BuildHistoryBars from '../workflows/components/BuildHistoryBars.vue'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
+
+/**
+ * 将运行状态枚举值转换为本地化显示文本。
+ *
+ * @param status 状态字符串
+ * @return 本地化状态文案
+ */
+function formatRunStatus(status: string): string {
+  const key = `runStatus.${status.toUpperCase()}`
+  return te(key) ? t(key) : status
+}
 
 const loading = ref(false)
 const pageError = ref('')
@@ -130,7 +141,7 @@ onMounted(() => {
         <div class="kpi-label">{{ t('overview.cards.recentSucceeded') }}</div>
         <div class="kpi-value is-ok mono tabular">{{ succeededRunsCount }}</div>
         <div class="kpi-meta">
-          {{ t('overview.cards.recentTotal', { total: recentRuns.length }) }}
+          {{ t('overview.cards.recentTotal', { total: recentRuns.length }, recentRuns.length) }}
         </div>
       </RouterLink>
 
@@ -182,7 +193,7 @@ onMounted(() => {
                 <td>
                   <span class="status-cell">
                     <span class="status-dot" :class="statusClass(run.status)" />
-                    <span class="mono">{{ run.status }}</span>
+                    <span>{{ formatRunStatus(run.status) }}</span>
                   </span>
                 </td>
                 <td class="cell-meta mono tabular">
