@@ -44,6 +44,7 @@ export default {
       saving: 'Saving...',
       savedNotice: 'Saved',
       addNode: 'Add Node',
+      resetView: 'Reset View',
       emptyCanvas: 'Click "Add Node" to start orchestrating',
       connectHint: 'Click an input port on another node to connect, or click source port to cancel',
       inspector: {

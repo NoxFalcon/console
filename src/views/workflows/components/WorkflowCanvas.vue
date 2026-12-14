@@ -1,5 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { Background, BackgroundVariant } from '@vue-flow/background'
+import {
+  Handle,
+  Position,
+  VueFlow,
+  useVueFlow,
+  type Connection,
+  type Edge,
+  type EdgeMouseEvent,
+  type Node,
+  type NodeDragEvent,
+  type NodeMouseEvent,
+} from '@vue-flow/core'
+import '@vue-flow/core/dist/style.css'
+import { MiniMap } from '@vue-flow/minimap'
+import '@vue-flow/minimap/dist/style.css'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { WorkflowEdge, WorkflowNode } from '../../../api/workflow'
 
@@ -23,115 +39,26 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { fitView } = useVueFlow()
 
-const NODE_WIDTH = 220
-const PORT_OFFSET_Y = 44
+const flowNodes = computed<Node<WorkflowNode>[]>(() =>
+  props.nodes.map((node) => ({
+    id: node.id,
+    type: 'workflow-node',
+    position: { ...node.position },
+    data: node,
+  })),
+)
 
-const canvasRef = ref<HTMLElement | null>(null)
-const connectingFromId = ref('')
-const draftPointer = ref<{ x: number; y: number } | null>(null)
-const portDragMoved = ref(false)
-const portDragStart = ref<{ clientX: number; clientY: number } | null>(null)
-
-const draggingState = ref<{
-  id: string
-  startClientX: number
-  startClientY: number
-  originX: number
-  originY: number
-} | null>(null)
-
-const nodeMap = computed(() => {
-  const map = new Map<string, WorkflowNode>()
-  for (const node of props.nodes) {
-    map.set(node.id, node)
-  }
-  return map
-})
-
-const svgBounds = computed(() => {
-  let maxX = 0
-  let maxY = 0
-  for (const node of props.nodes) {
-    maxX = Math.max(maxX, node.position.x + NODE_WIDTH + 120)
-    maxY = Math.max(maxY, node.position.y + 180)
-  }
-  return {
-    minWidth: `${maxX}px`,
-    minHeight: `${maxY}px`,
-  }
-})
-
-/**
- * 计算两点间的水平三次贝塞尔曲线路径。
- *
- * @param x1 起点 X
- * @param y1 起点 Y
- * @param x2 终点 X
- * @param y2 终点 Y
- * @return SVG path d 字符串
- */
-function buildBezierPath(x1: number, y1: number, x2: number, y2: number): string {
-  const dx = Math.max(48, Math.abs(x2 - x1) * 0.5)
-  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-}
-
-const edgePaths = computed(() => {
-  return props.edges
-    .map((edge) => {
-      const source = nodeMap.value.get(edge.source)
-      const target = nodeMap.value.get(edge.target)
-      if (!source || !target) {
-        return null
-      }
-
-      return {
-        id: edge.id,
-        d: buildBezierPath(
-          source.position.x + NODE_WIDTH,
-          source.position.y + PORT_OFFSET_Y,
-          target.position.x,
-          target.position.y + PORT_OFFSET_Y,
-        ),
-      }
-    })
-    .filter((item): item is { id: string; d: string } => item !== null)
-})
-
-const draftEdgePath = computed(() => {
-  if (!connectingFromId.value || !draftPointer.value) {
-    return ''
-  }
-  const source = nodeMap.value.get(connectingFromId.value)
-  if (!source) {
-    return ''
-  }
-  return buildBezierPath(
-    source.position.x + NODE_WIDTH,
-    source.position.y + PORT_OFFSET_Y,
-    draftPointer.value.x,
-    draftPointer.value.y,
-  )
-})
-
-/**
- * 将浏览器视口坐标换算为画布内部坐标（含滚动偏移）。
- *
- * @param clientX 视口 X 坐标
- * @param clientY 视口 Y 坐标
- * @return 画布内部坐标
- */
-function toCanvasPoint(clientX: number, clientY: number): { x: number; y: number } {
-  const el = canvasRef.value
-  if (!el) {
-    return { x: clientX, y: clientY }
-  }
-  const rect = el.getBoundingClientRect()
-  return {
-    x: clientX - rect.left + el.scrollLeft,
-    y: clientY - rect.top + el.scrollTop,
-  }
-}
+const flowEdges = computed<Edge[]>(() =>
+  props.edges.map((edge) => ({
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    sourceHandle: edge.sourceHandle ?? undefined,
+    targetHandle: edge.targetHandle ?? undefined,
+  })),
+)
 
 /**
  * 读取节点配置中的命令摘要用于画布卡片预览。
@@ -145,248 +72,127 @@ function getCommandPreview(node: WorkflowNode): string {
 }
 
 /**
- * 开始拖拽节点，绑定全局 pointermove 与 pointerup 监听。
+ * 节点拖拽结束时同步最新坐标到父组件状态。
  *
- * @param event 指针按下事件
- * @param node 被拖拽的节点
+ * @param event Vue Flow 节点拖拽事件
  * @return 无返回值
  */
-function handleNodePointerDown(event: PointerEvent, node: WorkflowNode): void {
-  if ((event.target as HTMLElement).closest('button')) {
-    return
-  }
-
-  emit('select-node', node.id)
-  draggingState.value = {
-    id: node.id,
-    startClientX: event.clientX,
-    startClientY: event.clientY,
-    originX: node.position.x,
-    originY: node.position.y,
-  }
-
-  window.addEventListener('pointermove', handleNodePointerMove)
-  window.addEventListener('pointerup', handleNodePointerUp)
-}
-
-/**
- * 响应全局指针移动，实时计算节点新坐标。
- *
- * @param event 指针移动事件
- * @return 无返回值
- */
-function handleNodePointerMove(event: PointerEvent): void {
-  if (!draggingState.value) {
-    return
-  }
-
-  const nextX = Math.max(
-    16,
-    Math.round(draggingState.value.originX + event.clientX - draggingState.value.startClientX),
-  )
-  const nextY = Math.max(
-    56,
-    Math.round(draggingState.value.originY + event.clientY - draggingState.value.startClientY),
-  )
+function handleNodeDragStop(event: NodeDragEvent): void {
   emit('move-node', {
-    id: draggingState.value.id,
-    x: nextX,
-    y: nextY,
+    id: event.node.id,
+    x: Math.round(event.node.position.x),
+    y: Math.round(event.node.position.y),
   })
 }
 
 /**
- * 结束节点拖拽并清理全局事件监听。
+ * 点击节点选中该节点。
  *
+ * @param event Vue Flow 节点点击事件
  * @return 无返回值
  */
-function handleNodePointerUp(): void {
-  draggingState.value = null
-  window.removeEventListener('pointermove', handleNodePointerMove)
-  window.removeEventListener('pointerup', handleNodePointerUp)
+function handleNodeClick(event: NodeMouseEvent): void {
+  emit('select-node', event.node.id)
 }
 
 /**
- * 从输出端口按下开始拖拽连线（若未发生有效移动则视为点击连线）。
+ * 双击节点打开配置弹窗。
  *
- * @param event 指针按下事件
- * @param nodeId 源节点标识
+ * @param event Vue Flow 节点双击事件
  * @return 无返回值
  */
-function handleOutputPortPointerDown(event: PointerEvent, nodeId: string): void {
-  if (connectingFromId.value === nodeId && !portDragStart.value) {
-    connectingFromId.value = ''
-    draftPointer.value = null
-    return
-  }
-
-  connectingFromId.value = nodeId
-  portDragMoved.value = false
-  portDragStart.value = { clientX: event.clientX, clientY: event.clientY }
-  draftPointer.value = toCanvasPoint(event.clientX, event.clientY)
-
-  window.addEventListener('pointermove', handlePortPointerMove)
-  window.addEventListener('pointerup', handlePortPointerUp)
+function handleNodeDoubleClick(event: NodeMouseEvent): void {
+  emit('open-node', event.node.id)
 }
 
 /**
- * 拖拽连线过程中更新预览曲线终点坐标。
+ * 端口拖拽连线完成时向父组件派发连线事件。
  *
- * @param event 指针移动事件
+ * @param connection Vue Flow 连线参数
  * @return 无返回值
  */
-function handlePortPointerMove(event: PointerEvent): void {
-  if (!connectingFromId.value || !portDragStart.value) {
+function handleConnect(connection: Connection): void {
+  if (!connection.source || !connection.target || connection.source === connection.target) {
     return
   }
-
-  const distance = Math.hypot(
-    event.clientX - portDragStart.value.clientX,
-    event.clientY - portDragStart.value.clientY,
-  )
-  if (distance >= 4) {
-    portDragMoved.value = true
-  }
-  draftPointer.value = toCanvasPoint(event.clientX, event.clientY)
-}
-
-/**
- * 松开鼠标时检测落点是否命中目标输入端口或目标节点卡片，命中则完成连线。
- *
- * @param event 指针松开事件
- * @return 无返回值
- */
-function handlePortPointerUp(event: PointerEvent): void {
-  window.removeEventListener('pointermove', handlePortPointerMove)
-  window.removeEventListener('pointerup', handlePortPointerUp)
-
-  const wasDragged = portDragMoved.value
-  portDragStart.value = null
-  portDragMoved.value = false
-  draftPointer.value = null
-
-  if (!wasDragged || !connectingFromId.value) {
-    return
-  }
-
-  const hitEl = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null
-  const targetNodeEl = hitEl?.closest('[data-node-id]') as HTMLElement | null
-  const targetId = targetNodeEl?.dataset.nodeId
-
-  if (targetId && targetId !== connectingFromId.value) {
-    emit('connect', {
-      source: connectingFromId.value,
-      target: targetId,
-    })
-  }
-  connectingFromId.value = ''
-}
-
-/**
- * 点击输入端口完成点击式连线。
- *
- * @param targetId 目标节点标识
- * @return 无返回值
- */
-function handleInputPortClick(targetId: string): void {
-  if (!connectingFromId.value || connectingFromId.value === targetId) {
-    connectingFromId.value = ''
-    draftPointer.value = null
-    return
-  }
-
   emit('connect', {
-    source: connectingFromId.value,
-    target: targetId,
+    source: connection.source,
+    target: connection.target,
   })
-  connectingFromId.value = ''
-  draftPointer.value = null
 }
 
 /**
- * 点击画布空白处取消选中与连线状态。
+ * 点击连线移除对应边。
+ *
+ * @param event Vue Flow 连线点击事件
+ * @return 无返回值
+ */
+function handleEdgeClick(event: EdgeMouseEvent): void {
+  emit('remove-edge', event.edge.id)
+}
+
+/**
+ * 适配画布内所有节点至当前视口范围。
  *
  * @return 无返回值
  */
-function handleCanvasClick(): void {
-  connectingFromId.value = ''
-  draftPointer.value = null
-  emit('select-node', '')
+function handleResetView(): void {
+  void fitView({ padding: 0.25, duration: 150 })
 }
-
-onBeforeUnmount(() => {
-  handleNodePointerUp()
-  window.removeEventListener('pointermove', handlePortPointerMove)
-  window.removeEventListener('pointerup', handlePortPointerUp)
-})
 </script>
 
 <template>
-  <section
-    ref="canvasRef"
-    class="canvas-shell"
-    aria-label="Workflow Canvas"
-    @click.self="handleCanvasClick"
-  >
+  <section class="canvas-shell" aria-label="Workflow Canvas">
     <div class="canvas-toolbar">
-      <button type="button" class="add-node-btn" @click="emit('add-node')">
+      <button type="button" class="toolbar-btn" @click="emit('add-node')">
         + {{ t('workflows.editor.addNode') }}
       </button>
-      <span v-if="connectingFromId" class="connect-hint">
-        {{ t('workflows.editor.connectHint') }}
-      </span>
+      <button v-if="nodes.length > 0" type="button" class="toolbar-btn" @click="handleResetView">
+        {{ t('workflows.editor.resetView') }}
+      </button>
     </div>
 
     <div v-if="nodes.length === 0" class="canvas-empty">
       {{ t('workflows.editor.emptyCanvas') }}
     </div>
 
-    <svg class="edge-layer" :style="svgBounds" aria-hidden="true">
-      <path
-        v-for="edge in edgePaths"
-        :key="edge.id"
-        :d="edge.d"
-        class="edge-path"
-        @click.stop="emit('remove-edge', edge.id)"
-      />
-      <path v-if="draftEdgePath" :d="draftEdgePath" class="edge-draft" />
-    </svg>
-
-    <article
-      v-for="node in nodes"
-      :key="node.id"
-      :data-node-id="node.id"
-      class="node-card"
-      :class="{ 'is-selected': node.id === selectedNodeId, 'is-disabled': node.disabled }"
-      :style="{ left: `${node.position.x}px`, top: `${node.position.y}px` }"
-      @pointerdown="handleNodePointerDown($event, node)"
-      @dblclick.stop="emit('open-node', node.id)"
+    <VueFlow
+      :nodes="flowNodes"
+      :edges="flowEdges"
+      :min-zoom="0.3"
+      :max-zoom="2"
+      :delete-key-code="null"
+      fit-view-on-init
+      @node-drag-stop="handleNodeDragStop"
+      @node-click="handleNodeClick"
+      @node-double-click="handleNodeDoubleClick"
+      @pane-click="emit('select-node', '')"
+      @connect="handleConnect"
+      @edge-click="handleEdgeClick"
     >
-      <button
-        type="button"
-        class="port-dot is-input"
-        :class="{ 'is-targetable': Boolean(connectingFromId && connectingFromId !== node.id) }"
-        aria-label="Input port"
-        @click.stop="handleInputPortClick(node.id)"
-      />
+      <Background :variant="BackgroundVariant.Dots" :gap="20" :size="1" pattern-color="#d1d5db" />
+      <MiniMap pannable zoomable />
 
-      <div class="node-head">
-        <span class="node-label">{{ node.label }}</span>
-        <button type="button" class="node-edit-btn" @click.stop="emit('open-node', node.id)">
-          {{ t('workflows.actions.edit') }}
-        </button>
-      </div>
-      <div class="node-cmd mono">{{ getCommandPreview(node) }}</div>
-      <div class="node-type mono">{{ node.type }}</div>
+      <template #node-workflow-node="{ data }">
+        <article
+          class="node-card"
+          :class="{ 'is-selected': data.id === selectedNodeId, 'is-disabled': data.disabled }"
+        >
+          <Handle type="target" :position="Position.Left" class="nf-handle" />
 
-      <button
-        type="button"
-        class="port-dot is-output"
-        :class="{ 'is-active': connectingFromId === node.id }"
-        aria-label="Output port"
-        @pointerdown.stop="handleOutputPortPointerDown($event, node.id)"
-      />
-    </article>
+          <div class="node-head">
+            <span class="node-label">{{ data.label }}</span>
+            <button type="button" class="node-edit-btn" @click.stop="emit('open-node', data.id)">
+              {{ t('workflows.actions.edit') }}
+            </button>
+          </div>
+          <div class="node-cmd mono">{{ getCommandPreview(data) }}</div>
+          <div class="node-type mono">{{ data.type }}</div>
+
+          <Handle type="source" :position="Position.Right" class="nf-handle" />
+        </article>
+      </template>
+    </VueFlow>
   </section>
 </template>
 
@@ -396,26 +202,21 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   background-color: #fafafa;
-  background-image: radial-gradient(#d1d5db 1px, transparent 1px);
-  background-size: 20px 20px;
-  overflow: auto;
-  user-select: none;
 }
 
 .canvas-toolbar {
-  position: sticky;
+  position: absolute;
   top: 16px;
   left: 16px;
-  z-index: 3;
+  z-index: 5;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  margin: 16px 0 0 16px;
+  gap: 8px;
 }
 
-.add-node-btn {
+.toolbar-btn {
   height: 32px;
-  padding: 0 14px;
+  padding: 0 12px;
   font-size: 13px;
   font-weight: 500;
   color: #111827;
@@ -426,22 +227,14 @@ onBeforeUnmount(() => {
   transition: border-color 120ms ease-out;
 }
 
-.add-node-btn:hover {
+.toolbar-btn:hover {
   border-color: #d1d5db;
-}
-
-.connect-hint {
-  padding: 5px 10px;
-  font-size: 12px;
-  color: #2563eb;
-  background-color: #ffffff;
-  border: 1px solid #bfdbfe;
-  border-radius: 6px;
 }
 
 .canvas-empty {
   position: absolute;
   inset: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -450,50 +243,14 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.edge-layer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.edge-path {
-  fill: none;
-  stroke: #9ca3af;
-  stroke-width: 2;
-  pointer-events: stroke;
-  cursor: pointer;
-  transition: stroke 120ms ease-out;
-}
-
-.edge-path:hover {
-  stroke: #dc2626;
-}
-
-.edge-draft {
-  fill: none;
-  stroke: #2563eb;
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
-}
-
 .node-card {
-  position: absolute;
   width: 220px;
   padding: 12px 14px;
   background-color: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 8px;
   text-align: left;
-  cursor: grab;
-  z-index: 2;
   transition: border-color 120ms ease-out;
-}
-
-.node-card:active {
-  cursor: grabbing;
 }
 
 .node-card.is-selected {
@@ -551,31 +308,31 @@ onBeforeUnmount(() => {
   color: #9ca3af;
 }
 
-.port-dot {
-  position: absolute;
-  top: 37px;
-  width: 14px;
-  height: 14px;
-  padding: 0;
+:deep(.nf-handle) {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
   background-color: #ffffff;
   border: 1.5px solid #9ca3af;
-  border-radius: 9999px;
-  cursor: crosshair;
-  z-index: 4;
 }
 
-.port-dot.is-input {
-  left: -7px;
-}
-
-.port-dot.is-output {
-  right: -7px;
-}
-
-.port-dot:hover,
-.port-dot.is-active,
-.port-dot.is-targetable {
+:deep(.nf-handle:hover) {
   border-color: #2563eb;
   background-color: #2563eb;
+}
+
+:deep(.vue-flow__edge-path) {
+  stroke: #9ca3af;
+  stroke-width: 2;
+}
+
+:deep(.vue-flow__edge:hover .vue-flow__edge-path) {
+  stroke: #dc2626;
+}
+
+:deep(.vue-flow__minimap) {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
 }
 </style>

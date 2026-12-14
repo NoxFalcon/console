@@ -44,6 +44,7 @@ export default {
       saving: '保存中...',
       savedNotice: '已保存',
       addNode: '添加节点',
+      resetView: '重置视图',
       emptyCanvas: '点击左上角「添加节点」开始编排',
       connectHint: '点击目标节点左侧端口完成连线，再次点击源端口取消',
       inspector: {
