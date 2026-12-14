@@ -47,6 +47,16 @@ function formatTimestamp(timestampSec: number): string {
 }
 
 /**
+ * 判断工作流是否包含可手动触发的节点类型。
+ *
+ * @param workflow 工作流摘要
+ * @return 包含手动触发器返回 true
+ */
+function hasManualTrigger(workflow: WorkflowSummary): boolean {
+  return workflow.triggerTypes.includes('trigger.manual')
+}
+
+/**
  * 确认删除指定工作流并重置二次确认状态。
  *
  * @param id 工作流唯一标识
@@ -120,7 +130,14 @@ function handleConfirmRemove(id: string): void {
                 <button
                   type="button"
                   class="link-btn"
-                  :disabled="triggeringId === workflow.id || removingId === workflow.id"
+                  :disabled="
+                    triggeringId === workflow.id ||
+                    removingId === workflow.id ||
+                    !hasManualTrigger(workflow)
+                  "
+                  :title="
+                    !hasManualTrigger(workflow) ? t('workflows.actions.noManualTrigger') : undefined
+                  "
                   @click="emit('trigger', workflow.id)"
                 >
                   {{

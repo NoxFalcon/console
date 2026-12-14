@@ -81,6 +81,7 @@ export default {
       edit: 'Edit',
       run: 'Run',
       running: 'Starting...',
+      noManualTrigger: 'No enabled manual trigger node',
       remove: 'Delete',
       confirmRemove: 'Confirm',
       cancel: 'Cancel',

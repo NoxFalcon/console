@@ -50,6 +50,10 @@ const editingNode = computed(
   () => nodes.value.find((item) => item.id === editingNodeId.value) ?? null,
 )
 
+const hasManualTrigger = computed(() =>
+  nodes.value.some((item) => item.type === 'trigger.manual' && !item.disabled),
+)
+
 /**
  * 加载工作流定义与已注册设备列表。
  *
@@ -461,7 +465,8 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="run-btn"
-          :disabled="loading || triggering"
+          :disabled="loading || triggering || !hasManualTrigger"
+          :title="!hasManualTrigger ? t('workflows.actions.noManualTrigger') : undefined"
           @click="handleTriggerRun"
         >
           {{ triggering ? t('workflows.actions.running') : t('workflows.actions.run') }}

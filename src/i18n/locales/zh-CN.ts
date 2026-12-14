@@ -81,6 +81,7 @@ export default {
       edit: '编辑',
       run: '运行',
       running: '触发中...',
+      noManualTrigger: '当前工作流无可用手动触发节点',
       remove: '删除',
       confirmRemove: '确认删除',
       cancel: '取消',
