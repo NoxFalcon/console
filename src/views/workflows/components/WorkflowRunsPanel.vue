@@ -37,6 +37,14 @@ const cancelling = ref(false)
 const errorMessage = ref('')
 const expandedNodes = ref<Set<string>>(new Set())
 
+// 过滤掉本次运行未激活的触发器节点（如多触发器场景下处于 SKIPPED 的其他触发器）
+const visibleNodes = computed(() =>
+  (runDetail.value?.nodes ?? []).filter(
+    (nodeRun) =>
+      !(nodeRun.nodeType.startsWith('trigger.') && nodeRun.status.toUpperCase() === 'SKIPPED'),
+  ),
+)
+
 /**
  * 判断运行状态是否仍处于非终态（需要继续轮询）。
  *
@@ -688,16 +696,16 @@ onBeforeUnmount(() => {
         <section class="steps-card">
           <header class="steps-head">
             <h3 class="steps-title">{{ t('workflows.runs.nodesTitle') }}</h3>
-            <span class="steps-count tabular">{{ runDetail.nodes.length }}</span>
+            <span class="steps-count tabular">{{ visibleNodes.length }}</span>
           </header>
 
-          <div v-if="runDetail.nodes.length === 0" class="empty-steps">
+          <div v-if="visibleNodes.length === 0" class="empty-steps">
             {{ t('workflows.runs.noNodes') }}
           </div>
 
           <div v-else class="steps-list">
             <div
-              v-for="nodeRun in runDetail.nodes"
+              v-for="nodeRun in visibleNodes"
               :key="nodeRun.nodeId"
               class="step-row"
               :class="[

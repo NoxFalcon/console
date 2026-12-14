@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { ApiError } from '../../api/types'
@@ -25,6 +25,14 @@ const selectedRun = ref<GlobalWorkflowRunSummary | null>(null)
 const runDetail = ref<WorkflowRunDetail | null>(null)
 const expandedNodes = ref<Set<string>>(new Set())
 const pageError = ref('')
+
+// 过滤掉本次运行未激活的触发器节点（如多触发器场景下处于 SKIPPED 的其他触发器）
+const visibleNodes = computed(() =>
+  (runDetail.value?.nodes ?? []).filter(
+    (nodeRun) =>
+      !(nodeRun.nodeType.startsWith('trigger.') && nodeRun.status.toUpperCase() === 'SKIPPED'),
+  ),
+)
 
 /**
  * 判断运行状态是否仍处于非终态。
@@ -434,16 +442,16 @@ onMounted(() => {
           <section class="steps-card">
             <header class="steps-head">
               <h2 class="steps-title">{{ t('workflows.runs.nodesTitle') }}</h2>
-              <span class="steps-count mono tabular">{{ runDetail.nodes.length }}</span>
+              <span class="steps-count mono tabular">{{ visibleNodes.length }}</span>
             </header>
 
-            <div v-if="runDetail.nodes.length === 0" class="state-box">
+            <div v-if="visibleNodes.length === 0" class="state-box">
               {{ t('workflows.runs.noNodes') }}
             </div>
 
             <ul v-else class="steps-list">
               <li
-                v-for="nodeRun in runDetail.nodes"
+                v-for="nodeRun in visibleNodes"
                 :key="nodeRun.nodeId"
                 class="step-item"
                 :class="statusClass(nodeRun.status)"
