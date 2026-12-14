@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import logoUrl from '../assets/logo.svg'
 import { useAuth } from '../composables/useAuth'
 import { setLocale, type SupportedLocale } from '../i18n'
 
-interface Props {
-  activeNav?: 'overview' | 'devices' | 'settings'
-}
-
-withDefaults(defineProps<Props>(), {
-  activeNav: 'overview',
-})
-
-const emit = defineEmits<{
-  logout: []
-}>()
+type NavKey = 'overview' | 'devices' | 'settings'
 
 const { t, locale } = useI18n()
-const { currentUsername } = useAuth()
+const route = useRoute()
+const router = useRouter()
+const { currentUsername, signOut } = useAuth()
+
+const activeNav = computed<NavKey>(() => {
+  const nav = route.meta.nav
+  if (nav === 'devices' || nav === 'settings') {
+    return nav
+  }
+  return 'overview'
+})
 
 const nextLocale = computed<SupportedLocale>(() => (locale.value === 'zh-CN' ? 'en-US' : 'zh-CN'))
 
@@ -39,12 +39,13 @@ function handleToggleLocale(): void {
 }
 
 /**
- * 向上层视图派发退出登录事件。
+ * 退出当前登录会话并返回登录页。
  *
  * @return 无返回值
  */
-function handleLogout(): void {
-  emit('logout')
+async function handleLogout(): Promise<void> {
+  await signOut()
+  await router.replace({ name: 'login' })
 }
 </script>
 
@@ -86,7 +87,7 @@ function handleLogout(): void {
     </header>
 
     <main class="console-main">
-      <slot />
+      <RouterView />
     </main>
   </div>
 </template>

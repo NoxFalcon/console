@@ -4,27 +4,15 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { updateCredentials, type UpdateCredentialsRequest } from '../../api/auth'
 import { ApiError } from '../../api/types'
-import { resetAuthState, useAuth } from '../../composables/useAuth'
-import ConsoleLayout from '../../layouts/ConsoleLayout.vue'
+import { resetAuthState } from '../../composables/useAuth'
 import { clearSession } from '../../utils/authStorage'
 import CredentialsForm from './components/CredentialsForm.vue'
 
 const { t } = useI18n()
 const router = useRouter()
-const { signOut } = useAuth()
 
 const submitting = ref(false)
 const errorMessage = ref('')
-
-/**
- * 退出当前登录会话并返回登录页。
- *
- * @return 无返回值
- */
-async function handleLogout(): Promise<void> {
-  await signOut()
-  await router.replace({ name: 'login' })
-}
 
 /**
  * 提交凭据更新请求，成功后清除失效会话并跳转至登录页。
@@ -54,30 +42,28 @@ async function handleCredentialsSubmit(payload: UpdateCredentialsRequest): Promi
 </script>
 
 <template>
-  <ConsoleLayout active-nav="settings" @logout="handleLogout">
-    <div class="settings-container">
-      <header class="settings-header">
-        <h1 class="settings-title">{{ t('settings.title') }}</h1>
-      </header>
+  <div class="settings-container">
+    <header class="settings-header">
+      <h1 class="settings-title">{{ t('settings.title') }}</h1>
+    </header>
 
-      <section class="settings-card" aria-labelledby="credentials-heading">
-        <div class="card-head">
-          <h2 id="credentials-heading" class="card-title">
-            {{ t('settings.credentials.title') }}
-          </h2>
-          <p class="card-desc">{{ t('settings.credentials.description') }}</p>
-        </div>
+    <section class="settings-card" aria-labelledby="credentials-heading">
+      <div class="card-head">
+        <h2 id="credentials-heading" class="card-title">
+          {{ t('settings.credentials.title') }}
+        </h2>
+        <p class="card-desc">{{ t('settings.credentials.description') }}</p>
+      </div>
 
-        <div class="card-body">
-          <CredentialsForm
-            :loading="submitting"
-            :error-message="errorMessage"
-            @submit="handleCredentialsSubmit"
-          />
-        </div>
-      </section>
-    </div>
-  </ConsoleLayout>
+      <div class="card-body">
+        <CredentialsForm
+          :loading="submitting"
+          :error-message="errorMessage"
+          @submit="handleCredentialsSubmit"
+        />
+      </div>
+    </section>
+  </div>
 </template>
 
 <style scoped>
