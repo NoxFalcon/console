@@ -174,8 +174,18 @@ export default {
       name: '名称',
       id: '设备标识 (Ed25519)',
       status: '状态',
+      platform: '系统与架构',
+      agentVersion: 'Talon 版本',
+      lastSeenAt: '最近心跳',
       actions: '操作',
     },
+    filter: {
+      searchPlaceholder: '按设备名称搜索...',
+      all: '全部',
+      online: '在线',
+      offline: '离线',
+    },
+    emptyFiltered: '没有匹配的设备',
     status: {
       online: '在线',
       offline: '离线',

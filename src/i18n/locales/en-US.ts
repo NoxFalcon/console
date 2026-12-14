@@ -174,8 +174,18 @@ export default {
       name: 'Name',
       id: 'Device ID (Ed25519)',
       status: 'Status',
+      platform: 'Platform',
+      agentVersion: 'Talon Version',
+      lastSeenAt: 'Last Heartbeat',
       actions: 'Actions',
     },
+    filter: {
+      searchPlaceholder: 'Search devices by name...',
+      all: 'All',
+      online: 'Online',
+      offline: 'Offline',
+    },
+    emptyFiltered: 'No matching devices',
     status: {
       online: 'online',
       offline: 'offline',

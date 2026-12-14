@@ -4,6 +4,10 @@ export interface DeviceSummary {
   id: string
   name: string
   online: boolean
+  os: string | null
+  arch: string | null
+  agentVersion: string | null
+  lastSeenAt: number | null
 }
 
 export interface DeviceDetail {
