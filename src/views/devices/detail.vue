@@ -2,15 +2,24 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { deleteDevice, getDevice, renameDevice, type DeviceDetail } from '../../api/device'
+import {
+  deleteDevice,
+  getDevice,
+  listDeviceTasks,
+  renameDevice,
+  type DeviceDetail,
+  type DeviceTaskSummary,
+} from '../../api/device'
 import { ApiError } from '../../api/types'
 import DeviceDetailCard from './components/DeviceDetailCard.vue'
+import DeviceTasksCard from './components/DeviceTasksCard.vue'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
 const device = ref<DeviceDetail | null>(null)
+const tasks = ref<DeviceTaskSummary[]>([])
 const loading = ref(false)
 const renaming = ref(false)
 const removing = ref(false)
@@ -39,7 +48,12 @@ async function loadDeviceDetail(silent = false): Promise<void> {
   errorMessage.value = ''
 
   try {
-    device.value = await getDevice(deviceId.value)
+    const [detailData, taskList] = await Promise.all([
+      getDevice(deviceId.value),
+      listDeviceTasks(deviceId.value).catch(() => [] as DeviceTaskSummary[]),
+    ])
+    device.value = detailData
+    tasks.value = taskList
   } catch (error) {
     if (!silent) {
       device.value = null
@@ -187,6 +201,10 @@ onBeforeUnmount(() => {
       :renaming="renaming"
       @rename="handleRename"
     />
+
+    <div v-if="device" class="tasks-section">
+      <DeviceTasksCard :tasks="tasks" :loading="loading" />
+    </div>
   </div>
 </template>
 
@@ -195,6 +213,10 @@ onBeforeUnmount(() => {
   max-width: 840px;
   margin: 0 auto;
   text-align: left;
+}
+
+.tasks-section {
+  margin-top: 16px;
 }
 
 .breadcrumb {

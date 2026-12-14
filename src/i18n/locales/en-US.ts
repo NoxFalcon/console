@@ -215,6 +215,19 @@ export default {
       saving: 'Saving...',
       nameRequired: 'Device name is required',
     },
+    tasks: {
+      title: 'Recent Tasks',
+      count: '{count} recent',
+      loading: 'Loading tasks...',
+      empty: 'No tasks executed on this device yet',
+      columns: {
+        status: 'Status',
+        script: 'Script',
+        exitCode: 'Exit Code',
+        duration: 'Duration',
+        createdAt: 'Created At',
+      },
+    },
     heartbeat: {
       withinMinute: 'Within 1 minute',
       withinTenMinutes: 'Within 10 minutes',
@@ -235,10 +248,6 @@ export default {
       expiresAt: 'Expires At',
       copy: 'Copy',
       copied: 'Copied',
-      rename: 'Rename',
-      save: 'Save',
-      saving: 'Saving...',
-      nameRequired: 'Device name is required',
     },
   },
   settings: {

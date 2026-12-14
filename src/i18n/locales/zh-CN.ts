@@ -215,6 +215,19 @@ export default {
       saving: '保存中...',
       nameRequired: '请输入设备名称',
     },
+    tasks: {
+      title: '最近执行任务',
+      count: '最近 {count} 条',
+      loading: '正在加载任务记录...',
+      empty: '该设备暂无执行记录',
+      columns: {
+        status: '状态',
+        script: '脚本',
+        exitCode: '退出码',
+        duration: '耗时',
+        createdAt: '创建时间',
+      },
+    },
     heartbeat: {
       withinMinute: '1 分钟内',
       withinTenMinutes: '10 分钟内',
@@ -235,10 +248,6 @@ export default {
       expiresAt: '过期时间',
       copy: '复制',
       copied: '已复制',
-      rename: '重命名',
-      save: '保存',
-      saving: '保存中...',
-      nameRequired: '请输入设备名称',
     },
   },
   settings: {

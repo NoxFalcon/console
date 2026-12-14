@@ -26,6 +26,17 @@ export interface EnrollmentToken {
   expiresAt: number
 }
 
+export interface DeviceTaskSummary {
+  taskId: string
+  action: string
+  script: string
+  status: string
+  exitCode: number | null
+  error: string | null
+  createdAt: number
+  finishedAt: number | null
+}
+
 /**
  * 查询已注册设备列表（按注册时间倒序）。
  *
@@ -48,6 +59,21 @@ export function getDevice(id: string): Promise<DeviceDetail> {
   return request<DeviceDetail>({
     url: `/api/v1/devices/${encodeURIComponent(id)}`,
     method: 'GET',
+  })
+}
+
+/**
+ * 查询指定设备最近执行的任务记录列表。
+ *
+ * @param id 设备唯一标识（Base64URL 无填充 Ed25519 公钥）
+ * @param limit 返回条数上限
+ * @return 设备任务摘要列表
+ */
+export function listDeviceTasks(id: string, limit = 20): Promise<DeviceTaskSummary[]> {
+  return request<DeviceTaskSummary[]>({
+    url: `/api/v1/devices/${encodeURIComponent(id)}/tasks`,
+    method: 'GET',
+    params: { limit },
   })
 }
 
