@@ -6,7 +6,7 @@ import logoUrl from '../assets/logo.svg'
 import { useAuth } from '../composables/useAuth'
 import { setLocale, type SupportedLocale } from '../i18n'
 
-type NavKey = 'overview' | 'workflows' | 'devices' | 'settings'
+type NavKey = 'overview' | 'workflows' | 'executions' | 'devices' | 'settings'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -15,7 +15,7 @@ const { currentUsername, signOut } = useAuth()
 
 const activeNav = computed<NavKey>(() => {
   const nav = route.meta.nav
-  if (nav === 'workflows' || nav === 'devices' || nav === 'settings') {
+  if (nav === 'workflows' || nav === 'executions' || nav === 'devices' || nav === 'settings') {
     return nav
   }
   return 'overview'
@@ -26,6 +26,7 @@ const nextLocale = computed<SupportedLocale>(() => (locale.value === 'zh-CN' ? '
 const navItems = computed(() => [
   { key: 'overview' as const, to: { name: 'home' }, label: t('nav.overview') },
   { key: 'workflows' as const, to: { name: 'workflows' }, label: t('nav.workflows') },
+  { key: 'executions' as const, to: { name: 'executions' }, label: t('nav.executions') },
   { key: 'devices' as const, to: { name: 'devices' }, label: t('nav.devices') },
   { key: 'settings' as const, to: { name: 'settings' }, label: t('nav.settings') },
 ])

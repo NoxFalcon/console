@@ -97,6 +97,16 @@ export interface WorkflowRunSummary {
   finishedAt: number | null
 }
 
+export interface GlobalWorkflowRunSummary {
+  runId: string
+  workflowId: string
+  workflowName: string
+  status: string
+  error: string | null
+  startedAt: number
+  finishedAt: number | null
+}
+
 export interface WorkflowRunDetail {
   runId: string
   workflowId: string
@@ -233,6 +243,24 @@ export function listWorkflowRuns(
 ): Promise<WorkflowRunSummary[]> {
   return request<WorkflowRunSummary[]>({
     url: `/api/v1/workflows/${encodeURIComponent(id)}/runs`,
+    method: 'GET',
+    params,
+  })
+}
+
+/**
+ * 跨工作流查询全局运行历史。
+ *
+ * @param params 可选状态、工作流 ID 与条数限制
+ * @return 全局运行摘要列表
+ */
+export function listAllWorkflowRuns(params?: {
+  status?: string
+  workflowId?: string
+  limit?: number
+}): Promise<GlobalWorkflowRunSummary[]> {
+  return request<GlobalWorkflowRunSummary[]>({
+    url: '/api/v1/workflows/runs',
     method: 'GET',
     params,
   })

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DeviceSummary } from '../../../api/device'
 import type { WorkflowNode, WorkflowNodeTypeDescriptor } from '../../../api/workflow'
+import AppModal from '../../../components/ui/AppModal.vue'
 import TextField from '../../../components/ui/TextField.vue'
 
 interface Props {
@@ -192,276 +193,206 @@ function readTimeoutText(): string {
 </script>
 
 <template>
-  <div class="modal-backdrop" role="presentation" @click.self="emit('close')">
-    <section class="inspector-modal" role="dialog" aria-modal="true" aria-label="Node Inspector">
-      <header class="inspector-head">
-        <div class="head-left">
-          <h2 class="inspector-title">
-            {{ nodeDescriptor?.displayName || t('workflows.editor.inspector.title') }}
-          </h2>
-          <span class="inspector-type mono">{{ node.type }}</span>
+  <AppModal
+    :title="nodeDescriptor?.displayName || t('workflows.editor.inspector.title')"
+    :subtitle="node.type"
+    aria-label="Node Inspector"
+    :close-label="t('workflows.editor.inspector.close')"
+    @close="emit('close')"
+  >
+    <p v-if="nodeDescriptor?.description" class="inspector-desc">
+      {{ nodeDescriptor.description }}
+    </p>
+    <TextField
+      id="inspector-node-label"
+      :model-value="node.label"
+      :label="t('workflows.editor.inspector.label')"
+      @update:model-value="handleLabelChange"
+    />
+
+    <template v-if="node.type === 'device.shell'">
+      <div class="field">
+        <label for="inspector-device" class="field-label">
+          {{ t('workflows.editor.inspector.device') }}
+        </label>
+        <select
+          id="inspector-device"
+          class="field-select mono"
+          :value="readStringConfig('deviceId')"
+          @change="handleDeviceChange"
+        >
+          <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
+          <option v-for="device in devices" :key="device.id" :value="device.id">
+            {{ device.name }}
+          </option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="inspector-script" class="field-label">
+          {{ t('workflows.editor.inspector.script') }}
+        </label>
+        <textarea
+          id="inspector-script"
+          class="field-textarea mono"
+          rows="4"
+          :value="readStringConfig('script')"
+          :placeholder="t('workflows.editor.inspector.scriptPlaceholder')"
+          @input="handleScriptChange"
+        />
+        <p v-if="propertyDescription('script')" class="field-hint">
+          {{ propertyDescription('script') }}
+        </p>
+      </div>
+
+      <TextField
+        id="inspector-timeout"
+        :model-value="readTimeoutText()"
+        :label="t('workflows.editor.inspector.timeoutSeconds')"
+        :placeholder="t('workflows.editor.inspector.timeoutPlaceholder')"
+        mono
+        @update:model-value="handleTimeoutChange"
+      />
+    </template>
+
+    <template v-else-if="node.type === 'logic.if'">
+      <TextField
+        id="inspector-if-left"
+        :model-value="readStringConfig('left') || '{{ $input.exitCode }}'"
+        :label="t('workflows.editor.inspector.ifLeft')"
+        placeholder="{{ $input.exitCode }}"
+        mono
+        @update:model-value="handleStringConfigChange('left', $event)"
+      />
+
+      <div class="field">
+        <label for="inspector-if-operator" class="field-label">
+          {{ t('workflows.editor.inspector.ifOperator') }}
+        </label>
+        <select
+          id="inspector-if-operator"
+          class="field-select mono"
+          :value="readStringConfig('operator') || 'equals'"
+          @change="handleSelectConfigChange('operator', $event)"
+        >
+          <option value="equals">equals</option>
+          <option value="not_equals">not_equals</option>
+          <option value="contains">contains</option>
+          <option value="not_contains">not_contains</option>
+          <option value="regex">regex</option>
+          <option value="gt">gt</option>
+          <option value="lt">lt</option>
+        </select>
+      </div>
+
+      <TextField
+        id="inspector-if-right"
+        :model-value="readStringConfig('right')"
+        :label="t('workflows.editor.inspector.ifRight')"
+        placeholder="0"
+        mono
+        @update:model-value="handleStringConfigChange('right', $event)"
+      />
+    </template>
+
+    <template v-else-if="node.type === 'trigger.schedule'">
+      <TextField
+        id="inspector-cron"
+        :model-value="readStringConfig('cron')"
+        :label="t('workflows.editor.inspector.cron')"
+        :placeholder="t('workflows.editor.inspector.cronPlaceholder')"
+        mono
+        @update:model-value="handleCronChange"
+      />
+
+      <TextField
+        id="inspector-timezone"
+        :model-value="readStringConfig('timezone')"
+        :label="t('workflows.editor.inspector.timezone')"
+        :placeholder="t('workflows.editor.inspector.timezonePlaceholder')"
+        mono
+        @update:model-value="handleTimezoneChange"
+      />
+    </template>
+
+    <template v-else-if="nodeDescriptor && nodeDescriptor.properties.length > 0">
+      <template v-for="prop in nodeDescriptor.properties" :key="prop.name">
+        <div v-if="prop.type === 'device'" class="field">
+          <label :for="`inspector-prop-${prop.name}`" class="field-label">
+            {{ prop.label }}
+          </label>
+          <select
+            :id="`inspector-prop-${prop.name}`"
+            class="field-select mono"
+            :value="readStringConfig(prop.name)"
+            @change="handleSelectConfigChange(prop.name, $event)"
+          >
+            <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
+            <option v-for="device in devices" :key="device.id" :value="device.id">
+              {{ device.name }}
+            </option>
+          </select>
         </div>
 
-        <button type="button" class="close-btn" @click="emit('close')">
-          {{ t('workflows.editor.inspector.close') }}
-        </button>
-      </header>
-
-      <div class="inspector-body">
-        <p v-if="nodeDescriptor?.description" class="inspector-desc">
-          {{ nodeDescriptor.description }}
-        </p>
         <TextField
-          id="inspector-node-label"
-          :model-value="node.label"
-          :label="t('workflows.editor.inspector.label')"
-          @update:model-value="handleLabelChange"
+          v-else-if="prop.type === 'number'"
+          :id="`inspector-prop-${prop.name}`"
+          :model-value="
+            typeof node.config?.[prop.name] === 'number' ? String(node.config[prop.name]) : ''
+          "
+          :label="prop.label"
+          :placeholder="prop.placeholder || ''"
+          mono
+          @update:model-value="handleNumberConfigChange(prop.name, $event)"
         />
 
-        <template v-if="node.type === 'device.shell'">
-          <div class="field">
-            <label for="inspector-device" class="field-label">
-              {{ t('workflows.editor.inspector.device') }}
-            </label>
-            <select
-              id="inspector-device"
-              class="field-select mono"
-              :value="readStringConfig('deviceId')"
-              @change="handleDeviceChange"
-            >
-              <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
-              <option v-for="device in devices" :key="device.id" :value="device.id">
-                {{ device.name }}
-              </option>
-            </select>
-          </div>
+        <TextField
+          v-else
+          :id="`inspector-prop-${prop.name}`"
+          :model-value="readStringConfig(prop.name)"
+          :label="prop.label"
+          :placeholder="prop.placeholder || ''"
+          mono
+          @update:model-value="handleStringConfigChange(prop.name, $event)"
+        />
+      </template>
+    </template>
 
-          <div class="field">
-            <label for="inspector-script" class="field-label">
-              {{ t('workflows.editor.inspector.script') }}
-            </label>
-            <textarea
-              id="inspector-script"
-              class="field-textarea mono"
-              rows="4"
-              :value="readStringConfig('script')"
-              :placeholder="t('workflows.editor.inspector.scriptPlaceholder')"
-              @input="handleScriptChange"
-            />
-            <p v-if="propertyDescription('script')" class="field-hint">
-              {{ propertyDescription('script') }}
-            </p>
-          </div>
+    <label class="checkbox-row">
+      <input type="checkbox" :checked="node.disabled" @change="handleDisabledChange" />
+      <span>{{ t('workflows.editor.inspector.disabled') }}</span>
+    </label>
 
-          <TextField
-            id="inspector-timeout"
-            :model-value="readTimeoutText()"
-            :label="t('workflows.editor.inspector.timeoutSeconds')"
-            :placeholder="t('workflows.editor.inspector.timeoutPlaceholder')"
-            mono
-            @update:model-value="handleTimeoutChange"
-          />
-        </template>
-
-        <template v-else-if="node.type === 'logic.if'">
-          <TextField
-            id="inspector-if-left"
-            :model-value="readStringConfig('left') || '{{ $input.exitCode }}'"
-            :label="t('workflows.editor.inspector.ifLeft')"
-            placeholder="{{ $input.exitCode }}"
-            mono
-            @update:model-value="handleStringConfigChange('left', $event)"
-          />
-
-          <div class="field">
-            <label for="inspector-if-operator" class="field-label">
-              {{ t('workflows.editor.inspector.ifOperator') }}
-            </label>
-            <select
-              id="inspector-if-operator"
-              class="field-select mono"
-              :value="readStringConfig('operator') || 'equals'"
-              @change="handleSelectConfigChange('operator', $event)"
-            >
-              <option value="equals">equals</option>
-              <option value="not_equals">not_equals</option>
-              <option value="contains">contains</option>
-              <option value="not_contains">not_contains</option>
-              <option value="regex">regex</option>
-              <option value="gt">gt</option>
-              <option value="lt">lt</option>
-            </select>
-          </div>
-
-          <TextField
-            id="inspector-if-right"
-            :model-value="readStringConfig('right')"
-            :label="t('workflows.editor.inspector.ifRight')"
-            placeholder="0"
-            mono
-            @update:model-value="handleStringConfigChange('right', $event)"
-          />
-        </template>
-
-        <template v-else-if="node.type === 'trigger.schedule'">
-          <TextField
-            id="inspector-cron"
-            :model-value="readStringConfig('cron')"
-            :label="t('workflows.editor.inspector.cron')"
-            :placeholder="t('workflows.editor.inspector.cronPlaceholder')"
-            mono
-            @update:model-value="handleCronChange"
-          />
-
-          <TextField
-            id="inspector-timezone"
-            :model-value="readStringConfig('timezone')"
-            :label="t('workflows.editor.inspector.timezone')"
-            :placeholder="t('workflows.editor.inspector.timezonePlaceholder')"
-            mono
-            @update:model-value="handleTimezoneChange"
-          />
-        </template>
-
-        <template v-else-if="nodeDescriptor && nodeDescriptor.properties.length > 0">
-          <template v-for="prop in nodeDescriptor.properties" :key="prop.name">
-            <div v-if="prop.type === 'device'" class="field">
-              <label :for="`inspector-prop-${prop.name}`" class="field-label">
-                {{ prop.label }}
-              </label>
-              <select
-                :id="`inspector-prop-${prop.name}`"
-                class="field-select mono"
-                :value="readStringConfig(prop.name)"
-                @change="handleSelectConfigChange(prop.name, $event)"
-              >
-                <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
-                <option v-for="device in devices" :key="device.id" :value="device.id">
-                  {{ device.name }}
-                </option>
-              </select>
-            </div>
-
-            <TextField
-              v-else-if="prop.type === 'number'"
-              :id="`inspector-prop-${prop.name}`"
-              :model-value="
-                typeof node.config?.[prop.name] === 'number' ? String(node.config[prop.name]) : ''
-              "
-              :label="prop.label"
-              :placeholder="prop.placeholder || ''"
-              mono
-              @update:model-value="handleNumberConfigChange(prop.name, $event)"
-            />
-
-            <TextField
-              v-else
-              :id="`inspector-prop-${prop.name}`"
-              :model-value="readStringConfig(prop.name)"
-              :label="prop.label"
-              :placeholder="prop.placeholder || ''"
-              mono
-              @update:model-value="handleStringConfigChange(prop.name, $event)"
-            />
-          </template>
-        </template>
-
-        <label class="checkbox-row">
-          <input type="checkbox" :checked="node.disabled" @change="handleDisabledChange" />
-          <span>{{ t('workflows.editor.inspector.disabled') }}</span>
-        </label>
-
-        <div class="inspector-footer">
-          <button type="button" class="delete-btn" @click="emit('delete', node.id)">
-            {{ t('workflows.editor.inspector.deleteNode') }}
-          </button>
-          <button type="button" class="done-btn" @click="emit('close')">
-            {{ t('workflows.editor.inspector.close') }}
-          </button>
-        </div>
-      </div>
-    </section>
-  </div>
+    <template #footer>
+      <button type="button" class="delete-btn" @click="emit('delete', node.id)">
+        {{ t('workflows.editor.inspector.deleteNode') }}
+      </button>
+      <button type="button" class="done-btn" @click="emit('close')">
+        {{ t('workflows.editor.inspector.done') }}
+      </button>
+    </template>
+  </AppModal>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  padding: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(17, 24, 39, 0.25);
-}
-
-.inspector-modal {
-  width: 100%;
-  max-width: 460px;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  overflow: hidden;
-  text-align: left;
-}
-
-.inspector-head {
-  padding: 16px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background-color: #fafafa;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.head-left {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.inspector-title {
+.inspector-desc {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: #111827;
-}
-
-.inspector-type {
-  font-size: 11px;
-  color: #6b7280;
-}
-
-.close-btn {
-  height: 26px;
-  padding: 0 9px;
   font-size: 12px;
-  font-weight: 500;
-  color: #4b5563;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.close-btn:hover {
-  color: #111827;
-  border-color: #d1d5db;
-}
-
-.inspector-body {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  line-height: 1.5;
+  color: #6b7280;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.field-hint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #6b7280;
 }
 
 .field-label {
@@ -500,25 +431,25 @@ function readTimeoutText(): string {
   cursor: pointer;
 }
 
-.inspector-footer {
-  padding-top: 16px;
-  border-top: 1px solid #e5e7eb;
-  display: flex;
+.delete-btn,
+.done-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .delete-btn {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
-  font-weight: 500;
   color: #dc2626;
   background-color: #ffffff;
   border: 1px solid #fecaca;
-  border-radius: 6px;
-  cursor: pointer;
 }
 
 .delete-btn:hover {
@@ -526,15 +457,9 @@ function readTimeoutText(): string {
 }
 
 .done-btn {
-  height: 32px;
-  padding: 0 14px;
-  font-size: 12px;
-  font-weight: 500;
   color: #ffffff;
   background-color: #2563eb;
   border: 1px solid #2563eb;
-  border-radius: 6px;
-  cursor: pointer;
 }
 
 .done-btn:hover {

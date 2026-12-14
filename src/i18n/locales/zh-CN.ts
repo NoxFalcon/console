@@ -5,9 +5,27 @@ export default {
   nav: {
     overview: '概览',
     workflows: '工作流',
+    executions: '运行中心',
     devices: '设备',
     settings: '设置',
     logout: '退出登录',
+  },
+  executions: {
+    title: '运行中心',
+    count: '{count} 条记录',
+    allStatuses: '全部状态',
+    refresh: '刷新',
+    loading: '正在加载运行记录...',
+    empty: '暂无匹配的运行记录',
+    openWorkflow: '打开工作流',
+    columns: {
+      workflow: '工作流',
+      status: '状态',
+      runId: '运行标识',
+      startedAt: '开始时间',
+      duration: '耗时',
+      actions: '操作',
+    },
   },
   workflows: {
     title: '工作流',
@@ -68,6 +86,7 @@ export default {
       inspector: {
         title: '节点配置',
         close: '关闭',
+        done: '完成',
         label: '节点标题',
         type: '节点类型',
         disabled: '禁用该节点',

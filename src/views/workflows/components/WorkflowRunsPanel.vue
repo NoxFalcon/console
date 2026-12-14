@@ -27,6 +27,7 @@ const { t, locale } = useI18n()
 
 const runs = ref<WorkflowRunSummary[]>([])
 const loadingList = ref(false)
+const statusFilter = ref('')
 const selectedRunId = ref('')
 const runDetail = ref<WorkflowRunDetail | null>(null)
 const loadingDetail = ref(false)
@@ -213,7 +214,10 @@ async function loadRuns(silent = false): Promise<void> {
   errorMessage.value = ''
 
   try {
-    runs.value = (await listWorkflowRuns(props.workflowId)) ?? []
+    runs.value =
+      (await listWorkflowRuns(props.workflowId, {
+        status: statusFilter.value || undefined,
+      })) ?? []
     const targetId =
       props.focusRunId && runs.value.some((item) => item.runId === props.focusRunId)
         ? props.focusRunId
@@ -452,9 +456,23 @@ onMounted(() => {
     <aside class="runs-sidebar">
       <header class="sidebar-head">
         <h2 class="sidebar-title">{{ t('workflows.runs.title') }}</h2>
-        <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadRuns()">
-          {{ t('workflows.runs.refresh') }}
-        </button>
+        <div class="sidebar-controls">
+          <select
+            v-model="statusFilter"
+            class="status-filter-select"
+            :disabled="loadingList"
+            @change="loadRuns()"
+          >
+            <option value="">{{ t('executions.allStatuses') }}</option>
+            <option value="RUNNING">RUNNING</option>
+            <option value="SUCCEEDED">SUCCEEDED</option>
+            <option value="FAILED">FAILED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+          <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadRuns()">
+            {{ t('workflows.runs.refresh') }}
+          </button>
+        </div>
       </header>
 
       <div v-if="loadingList && runs.length === 0" class="sidebar-state">
@@ -1016,6 +1034,22 @@ onMounted(() => {
 .cancel-run-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.sidebar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-filter-select {
+  height: 28px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
 }
 
 @media (max-width: 900px) {

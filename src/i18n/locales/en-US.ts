@@ -5,9 +5,27 @@ export default {
   nav: {
     overview: 'Overview',
     workflows: 'Workflows',
+    executions: 'Executions',
     devices: 'Devices',
     settings: 'Settings',
     logout: 'Sign out',
+  },
+  executions: {
+    title: 'Executions',
+    count: '{count} runs',
+    allStatuses: 'All',
+    refresh: 'Refresh',
+    loading: 'Loading executions...',
+    empty: 'No matching executions',
+    openWorkflow: 'Open Workflow',
+    columns: {
+      workflow: 'Workflow',
+      status: 'Status',
+      runId: 'Run ID',
+      startedAt: 'Started At',
+      duration: 'Duration',
+      actions: 'Actions',
+    },
   },
   workflows: {
     title: 'Workflows',
@@ -68,6 +86,7 @@ export default {
       inspector: {
         title: 'Node Configuration',
         close: 'Close',
+        done: 'Done',
         label: 'Label',
         type: 'Node Type',
         disabled: 'Disable node',
