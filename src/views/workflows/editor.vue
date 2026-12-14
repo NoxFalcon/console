@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
     <AppModal
       v-if="triggerModalOpen"
       :title="t('workflows.runs.triggerModalTitle')"
-      :close-label="t('workflows.actions.cancel')"
+      :show-close="false"
       @close="triggerModalOpen = false"
     >
       <form class="trigger-form" @submit.prevent="handleTriggerRun">

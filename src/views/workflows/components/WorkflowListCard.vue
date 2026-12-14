@@ -122,10 +122,14 @@ function handleConfirmRemove(id: string): void {
             <td class="col-actions">
               <div class="row-actions">
                 <RouterLink
-                  :to="{ name: 'workflow-editor', params: { id: workflow.id } }"
+                  :to="{
+                    name: 'workflow-editor',
+                    params: { id: workflow.id },
+                    query: { tab: 'runs' },
+                  }"
                   class="link-btn"
                 >
-                  {{ t('workflows.actions.edit') }}
+                  {{ t('workflows.actions.runs') }}
                 </RouterLink>
                 <button
                   type="button"

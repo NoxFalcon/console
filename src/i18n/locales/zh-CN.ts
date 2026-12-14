@@ -79,6 +79,7 @@ export default {
     },
     actions: {
       edit: '编辑',
+      runs: '运行记录',
       run: '运行',
       running: '触发中...',
       noManualTrigger: '当前工作流无可用手动触发节点',

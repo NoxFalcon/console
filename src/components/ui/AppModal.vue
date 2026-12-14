@@ -4,6 +4,7 @@ interface Props {
   subtitle?: string
   ariaLabel?: string
   closeLabel?: string
+  showClose?: boolean
   maxWidth?: string
 }
 
@@ -11,6 +12,7 @@ withDefaults(defineProps<Props>(), {
   subtitle: '',
   ariaLabel: 'Dialog',
   closeLabel: 'Close',
+  showClose: true,
   maxWidth: '480px',
 })
 
@@ -34,7 +36,7 @@ const emit = defineEmits<{
           <span v-if="subtitle" class="app-modal-subtitle mono">{{ subtitle }}</span>
         </div>
 
-        <button type="button" class="app-modal-close" @click="emit('close')">
+        <button v-if="showClose" type="button" class="app-modal-close" @click="emit('close')">
           {{ closeLabel }}
         </button>
       </header>

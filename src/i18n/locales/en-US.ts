@@ -79,6 +79,7 @@ export default {
     },
     actions: {
       edit: 'Edit',
+      runs: 'Runs',
       run: 'Run',
       running: 'Starting...',
       noManualTrigger: 'No enabled manual trigger node',
