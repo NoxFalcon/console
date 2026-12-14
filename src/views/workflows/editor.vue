@@ -14,11 +14,14 @@ import {
 import logoUrl from '../../assets/logo.svg'
 import WorkflowCanvas from './components/WorkflowCanvas.vue'
 import WorkflowNodeInspector from './components/WorkflowNodeInspector.vue'
+import WorkflowRunsPanel from './components/WorkflowRunsPanel.vue'
 
 const { t } = useI18n()
 const route = useRoute()
 
 const workflowId = computed(() => String(route.params.id ?? ''))
+const activeTab = ref<'editor' | 'runs'>('editor')
+const latestRunId = ref('')
 const loading = ref(false)
 const saving = ref(false)
 const triggering = ref(false)
@@ -232,10 +235,12 @@ async function handleTriggerRun(): Promise<void> {
 
   try {
     const run = await triggerWorkflowRun(workflowId.value)
+    latestRunId.value = run.runId
     statusNotice.value = t('workflows.triggeredNotice', {
       runId: run.runId,
       status: run.status,
     })
+    activeTab.value = 'runs'
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
       errorMessage.value = error.message
@@ -272,6 +277,27 @@ onMounted(() => {
         />
       </div>
 
+      <div class="topbar-center">
+        <div class="tab-group" role="tablist">
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ 'is-active': activeTab === 'editor' }"
+            @click="activeTab = 'editor'"
+          >
+            {{ t('workflows.editor.tabs.editor') }}
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            :class="{ 'is-active': activeTab === 'runs' }"
+            @click="activeTab = 'runs'"
+          >
+            {{ t('workflows.editor.tabs.runs') }}
+          </button>
+        </div>
+      </div>
+
       <div class="topbar-right">
         <span v-if="statusNotice" class="status-pill mono" role="status">
           {{ statusNotice }}
@@ -300,7 +326,7 @@ onMounted(() => {
       </div>
 
       <WorkflowCanvas
-        v-else
+        v-else-if="activeTab === 'editor'"
         :nodes="nodes"
         :edges="edges"
         :selected-node-id="selectedNodeId"
@@ -311,10 +337,12 @@ onMounted(() => {
         @connect="handleConnect"
         @remove-edge="handleRemoveEdge"
       />
+
+      <WorkflowRunsPanel v-else :workflow-id="workflowId" :focus-run-id="latestRunId" />
     </main>
 
     <WorkflowNodeInspector
-      v-if="editingNode"
+      v-if="editingNode && activeTab === 'editor'"
       :node="editingNode"
       :devices="devices"
       @update="handleUpdateNode"
@@ -409,6 +437,35 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.topbar-center {
+  flex-shrink: 0;
+}
+
+.tab-group {
+  display: inline-flex;
+  padding: 2px;
+  background-color: #f4f4f5;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+}
+
+.tab-btn {
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+  background-color: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.tab-btn.is-active {
+  color: #111827;
+  background-color: #ffffff;
 }
 
 .status-pill {
