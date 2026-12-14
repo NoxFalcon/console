@@ -12,7 +12,7 @@ import {
   type WorkflowNode,
 } from '../../api/workflow'
 import logoUrl from '../../assets/logo.svg'
-import WorkflowCanvas from './components/WorkflowCanvas.vue'
+import WorkflowCanvas, { type WorkflowNodeTypeOption } from './components/WorkflowCanvas.vue'
 import WorkflowNodeInspector from './components/WorkflowNodeInspector.vue'
 import WorkflowRunsPanel from './components/WorkflowRunsPanel.vue'
 
@@ -75,24 +75,33 @@ async function loadEditorData(): Promise<void> {
 }
 
 /**
- * 向画布追加一个默认 shell 节点并弹出配置窗口。
+ * 向画布追加指定类型的新节点并弹出配置窗口。
  *
+ * @param nodeType 目标节点类型
  * @return 无返回值
  */
-function handleAddNode(): void {
+function handleAddNode(nodeType: WorkflowNodeTypeOption): void {
   const index = nodes.value.length + 1
   const id = `node-${Date.now().toString(36)}-${index}`
+  const labelMap: Record<WorkflowNodeTypeOption, string> = {
+    'trigger.manual': t('workflows.editor.nodeTypes.manualTrigger'),
+    'trigger.schedule': t('workflows.editor.nodeTypes.scheduleTrigger'),
+    'device.shell': `${t('workflows.editor.nodeTypes.deviceShell')} ${index}`,
+  }
+  const config: Record<string, unknown> =
+    nodeType === 'trigger.schedule' ? { cron: '0 */5 * * * *' } : {}
+
   const newNode: WorkflowNode = {
     id,
-    type: 'device.shell',
+    type: nodeType,
     typeVersion: 1,
-    label: `Step ${index}`,
+    label: labelMap[nodeType],
     disabled: false,
     position: {
-      x: 64 + ((index - 1) % 4) * 260,
-      y: 96 + Math.floor((index - 1) / 4) * 130,
+      x: 80 + ((index - 1) % 4) * 260,
+      y: 120 + Math.floor((index - 1) / 4) * 130,
     },
-    config: {},
+    config,
   }
   nodes.value = [...nodes.value, newNode]
   selectedNodeId.value = id
@@ -123,12 +132,17 @@ function handleMoveNode(payload: { id: string; x: number; y: number }): void {
 }
 
 /**
- * 新增节点连线（忽略重复连线）。
+ * 新增节点连线（禁止连入触发器节点并忽略重复连线）。
  *
  * @param payload 源节点与目标节点 ID
  * @return 无返回值
  */
 function handleConnect(payload: { source: string; target: string }): void {
+  const targetNode = nodes.value.find((item) => item.id === payload.target)
+  if (!targetNode || targetNode.type.startsWith('trigger.')) {
+    return
+  }
+
   const exists = edges.value.some(
     (edge) => edge.source === payload.source && edge.target === payload.target,
   )

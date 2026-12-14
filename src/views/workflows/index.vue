@@ -59,7 +59,17 @@ async function handleCreateWorkflow(): Promise<void> {
     const created = await createWorkflow({
       name: t('workflows.untitled'),
       description: null,
-      nodes: [],
+      nodes: [
+        {
+          id: 'trigger-1',
+          type: 'trigger.manual',
+          typeVersion: 1,
+          label: t('workflows.editor.nodeTypes.manualTrigger'),
+          disabled: false,
+          position: { x: 80, y: 120 },
+          config: {},
+        },
+      ],
       edges: [],
     })
     await router.push({ name: 'workflow-editor', params: { id: created.id } })

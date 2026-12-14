@@ -64,40 +64,91 @@ function handleDeviceChange(event: Event): void {
 }
 
 /**
- * 更新节点执行命令文本。
+ * 更新 device.shell 节点执行脚本内容。
  *
  * @param event 原生 textarea 输入事件
  * @return 无返回值
  */
-function handleCommandChange(event: Event): void {
-  const command = (event.target as HTMLTextAreaElement).value
+function handleScriptChange(event: Event): void {
+  const script = (event.target as HTMLTextAreaElement).value
   emit('update', {
     ...props.node,
     config: {
       ...props.node.config,
-      command,
+      script,
     },
   })
 }
 
 /**
- * 读取节点当前配置的目标设备标识。
+ * 更新 device.shell 节点超时时间（秒）。
  *
- * @return 设备 ID 字符串
+ * @param value 输入框文本
+ * @return 无返回值
  */
-function currentDeviceId(): string {
-  const value = props.node.config?.deviceId
+function handleTimeoutChange(value: string): void {
+  const parsed = Number(value.trim())
+  const timeoutSeconds = value.trim() && Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+  emit('update', {
+    ...props.node,
+    config: {
+      ...props.node.config,
+      timeoutSeconds,
+    },
+  })
+}
+
+/**
+ * 更新 trigger.schedule 节点 Cron 表达式。
+ *
+ * @param cron Cron 表达式字符串
+ * @return 无返回值
+ */
+function handleCronChange(cron: string): void {
+  emit('update', {
+    ...props.node,
+    config: {
+      ...props.node.config,
+      cron,
+    },
+  })
+}
+
+/**
+ * 更新 trigger.schedule 节点时区。
+ *
+ * @param timezone 时区标识（如 Asia/Shanghai）
+ * @return 无返回值
+ */
+function handleTimezoneChange(timezone: string): void {
+  emit('update', {
+    ...props.node,
+    config: {
+      ...props.node.config,
+      timezone: timezone.trim() || undefined,
+    },
+  })
+}
+
+/**
+ * 读取配置对象中的字符串字段。
+ *
+ * @param key 配置键名
+ * @return 字符串值
+ */
+function readStringConfig(key: string): string {
+  const value = props.node.config?.[key]
   return typeof value === 'string' ? value : ''
 }
 
 /**
- * 读取节点当前配置的命令内容。
+ * 读取配置对象中的超时秒数文本。
  *
- * @return 命令文本
+ * @return 超时秒数字符串
  */
-function currentCommand(): string {
-  const value = props.node.config?.command
-  return typeof value === 'string' ? value : ''
+function readTimeoutText(): string {
+  const value = props.node.config?.timeoutSeconds
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
 }
 </script>
 
@@ -123,36 +174,67 @@ function currentCommand(): string {
           @update:model-value="handleLabelChange"
         />
 
-        <div class="field">
-          <label for="inspector-device" class="field-label">
-            {{ t('workflows.editor.inspector.device') }}
-          </label>
-          <select
-            id="inspector-device"
-            class="field-select mono"
-            :value="currentDeviceId()"
-            @change="handleDeviceChange"
-          >
-            <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
-            <option v-for="device in devices" :key="device.id" :value="device.id">
-              {{ device.name }}
-            </option>
-          </select>
-        </div>
+        <template v-if="node.type === 'device.shell'">
+          <div class="field">
+            <label for="inspector-device" class="field-label">
+              {{ t('workflows.editor.inspector.device') }}
+            </label>
+            <select
+              id="inspector-device"
+              class="field-select mono"
+              :value="readStringConfig('deviceId')"
+              @change="handleDeviceChange"
+            >
+              <option value="">{{ t('workflows.editor.inspector.devicePlaceholder') }}</option>
+              <option v-for="device in devices" :key="device.id" :value="device.id">
+                {{ device.name }}
+              </option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="inspector-command" class="field-label">
-            {{ t('workflows.editor.inspector.command') }}
-          </label>
-          <textarea
-            id="inspector-command"
-            class="field-textarea mono"
-            rows="4"
-            :value="currentCommand()"
-            :placeholder="t('workflows.editor.inspector.commandPlaceholder')"
-            @input="handleCommandChange"
+          <div class="field">
+            <label for="inspector-script" class="field-label">
+              {{ t('workflows.editor.inspector.script') }}
+            </label>
+            <textarea
+              id="inspector-script"
+              class="field-textarea mono"
+              rows="4"
+              :value="readStringConfig('script')"
+              :placeholder="t('workflows.editor.inspector.scriptPlaceholder')"
+              @input="handleScriptChange"
+            />
+          </div>
+
+          <TextField
+            id="inspector-timeout"
+            :model-value="readTimeoutText()"
+            :label="t('workflows.editor.inspector.timeoutSeconds')"
+            :placeholder="t('workflows.editor.inspector.timeoutPlaceholder')"
+            mono
+            @update:model-value="handleTimeoutChange"
           />
-        </div>
+        </template>
+
+        <template v-else-if="node.type === 'trigger.schedule'">
+          <TextField
+            id="inspector-cron"
+            :model-value="readStringConfig('cron')"
+            :label="t('workflows.editor.inspector.cron')"
+            :placeholder="t('workflows.editor.inspector.cronPlaceholder')"
+            mono
+            @update:model-value="handleCronChange"
+          />
+
+          <TextField
+            id="inspector-timezone"
+            :model-value="readStringConfig('timezone')"
+            :label="t('workflows.editor.inspector.timezone')"
+            :placeholder="t('workflows.editor.inspector.timezonePlaceholder')"
+            mono
+            @update:model-value="handleTimezoneChange"
+          />
+        </template>
 
         <label class="checkbox-row">
           <input type="checkbox" :checked="node.disabled" @change="handleDisabledChange" />

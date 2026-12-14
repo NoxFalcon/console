@@ -19,6 +19,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { WorkflowEdge, WorkflowNode } from '../../../api/workflow'
 
+export type WorkflowNodeTypeOption = 'trigger.manual' | 'trigger.schedule' | 'device.shell'
+
 interface Props {
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
@@ -30,7 +32,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-  'add-node': []
+  'add-node': [type: WorkflowNodeTypeOption]
   'select-node': [id: string]
   'open-node': [id: string]
   'move-node': [payload: { id: string; x: number; y: number }]
@@ -61,14 +63,31 @@ const flowEdges = computed<Edge[]>(() =>
 )
 
 /**
- * 读取节点配置中的命令摘要用于画布卡片预览。
+ * 判断节点是否属于触发器类别（触发器不允许上游连入）。
+ *
+ * @param type 节点类型标识
+ * @return 触发器类型返回 true
+ */
+function isTriggerNode(type: string): boolean {
+  return type.startsWith('trigger.')
+}
+
+/**
+ * 根据节点类型提取画布卡片摘要文本。
  *
  * @param node 画布节点对象
- * @return 命令预览文本
+ * @return 摘要预览文本
  */
-function getCommandPreview(node: WorkflowNode): string {
-  const cmd = node.config?.command
-  return typeof cmd === 'string' && cmd.trim() ? cmd.trim() : '—'
+function getNodePreview(node: WorkflowNode): string {
+  if (node.type === 'trigger.schedule') {
+    const cron = node.config?.cron
+    return typeof cron === 'string' && cron.trim() ? cron.trim() : '—'
+  }
+  if (node.type === 'trigger.manual') {
+    return t('workflows.editor.nodeTypes.manualTrigger')
+  }
+  const script = node.config?.script
+  return typeof script === 'string' && script.trim() ? script.trim() : '—'
 }
 
 /**
@@ -144,8 +163,14 @@ function handleResetView(): void {
 <template>
   <section class="canvas-shell" aria-label="Workflow Canvas">
     <div class="canvas-toolbar">
-      <button type="button" class="toolbar-btn" @click="emit('add-node')">
-        + {{ t('workflows.editor.addNode') }}
+      <button type="button" class="toolbar-btn" @click="emit('add-node', 'trigger.manual')">
+        + {{ t('workflows.editor.nodeTypes.manualTrigger') }}
+      </button>
+      <button type="button" class="toolbar-btn" @click="emit('add-node', 'trigger.schedule')">
+        + {{ t('workflows.editor.nodeTypes.scheduleTrigger') }}
+      </button>
+      <button type="button" class="toolbar-btn" @click="emit('add-node', 'device.shell')">
+        + {{ t('workflows.editor.nodeTypes.deviceShell') }}
       </button>
       <button v-if="nodes.length > 0" type="button" class="toolbar-btn" @click="handleResetView">
         {{ t('workflows.editor.resetView') }}
@@ -176,9 +201,18 @@ function handleResetView(): void {
       <template #node-workflow-node="{ data }">
         <article
           class="node-card"
-          :class="{ 'is-selected': data.id === selectedNodeId, 'is-disabled': data.disabled }"
+          :class="{
+            'is-selected': data.id === selectedNodeId,
+            'is-disabled': data.disabled,
+            'is-trigger': isTriggerNode(data.type),
+          }"
         >
-          <Handle type="target" :position="Position.Left" class="nf-handle" />
+          <Handle
+            v-if="!isTriggerNode(data.type)"
+            type="target"
+            :position="Position.Left"
+            class="nf-handle"
+          />
 
           <div class="node-head">
             <span class="node-label">{{ data.label }}</span>
@@ -186,7 +220,7 @@ function handleResetView(): void {
               {{ t('workflows.actions.edit') }}
             </button>
           </div>
-          <div class="node-cmd mono">{{ getCommandPreview(data) }}</div>
+          <div class="node-cmd mono">{{ getNodePreview(data) }}</div>
           <div class="node-type mono">{{ data.type }}</div>
 
           <Handle type="source" :position="Position.Right" class="nf-handle" />
@@ -211,6 +245,7 @@ function handleResetView(): void {
   z-index: 5;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -251,6 +286,10 @@ function handleResetView(): void {
   border-radius: 8px;
   text-align: left;
   transition: border-color 120ms ease-out;
+}
+
+.node-card.is-trigger {
+  border-left: 3px solid #d97706;
 }
 
 .node-card.is-selected {
