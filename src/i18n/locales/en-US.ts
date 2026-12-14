@@ -90,6 +90,8 @@ export default {
     runs: {
       title: 'Execution Runs',
       refresh: 'Refresh',
+      cancel: 'Stop Run',
+      cancelling: 'Stopping...',
       loading: 'Loading runs...',
       empty: 'No runs recorded yet',
       selectHint: 'Select a run to inspect details',

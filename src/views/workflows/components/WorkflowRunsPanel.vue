@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../../../api/types'
 import {
+  cancelWorkflowRun,
   getWorkflowRun,
   listWorkflowRuns,
   type WorkflowNodeRun,
@@ -29,6 +30,7 @@ const loadingList = ref(false)
 const selectedRunId = ref('')
 const runDetail = ref<WorkflowRunDetail | null>(null)
 const loadingDetail = ref(false)
+const cancelling = ref(false)
 const errorMessage = ref('')
 const expandedNodes = ref<Set<string>>(new Set())
 
@@ -156,6 +158,42 @@ function toggleNodeExpand(nodeId: string): void {
  */
 function hasStepDetails(nodeRun: WorkflowNodeRun): boolean {
   return Boolean(nodeRun.taskId || nodeRun.error || nodeRun.output)
+}
+
+/**
+ * 取消当前正在运行的工作流实例。
+ *
+ * @return 无返回值
+ */
+async function handleCancelRun(): Promise<void> {
+  if (!runDetail.value || !isActiveStatus(runDetail.value.status)) {
+    return
+  }
+  cancelling.value = true
+  errorMessage.value = ''
+
+  try {
+    const updated = await cancelWorkflowRun(props.workflowId, runDetail.value.runId)
+    runDetail.value = updated
+    runs.value = runs.value.map((item) =>
+      item.runId === updated.runId
+        ? {
+            ...item,
+            status: updated.status,
+            error: updated.error,
+            finishedAt: updated.finishedAt,
+          }
+        : item,
+    )
+  } catch (error) {
+    if (error instanceof ApiError || error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = 'Failed to cancel workflow run'
+    }
+  } finally {
+    cancelling.value = false
+  }
 }
 
 /**
@@ -474,6 +512,15 @@ onMounted(() => {
               <span class="mono">{{ runDetail.status }}</span>
             </span>
             <span class="summary-id mono">{{ runDetail.runId }}</span>
+            <button
+              v-if="isActiveStatus(runDetail.status)"
+              type="button"
+              class="cancel-run-btn"
+              :disabled="cancelling"
+              @click="handleCancelRun"
+            >
+              {{ cancelling ? t('workflows.runs.cancelling') : t('workflows.runs.cancel') }}
+            </button>
           </div>
 
           <dl class="summary-metrics">
@@ -947,6 +994,28 @@ onMounted(() => {
 
 .status-dot.is-off {
   background-color: #9ca3af;
+}
+
+.cancel-run-btn {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #dc2626;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.cancel-run-btn:hover:not(:disabled) {
+  background-color: #fee2e2;
+}
+
+.cancel-run-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @media (max-width: 900px) {

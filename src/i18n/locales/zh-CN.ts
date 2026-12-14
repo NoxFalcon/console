@@ -90,6 +90,8 @@ export default {
     runs: {
       title: '运行记录',
       refresh: '刷新',
+      cancel: '停止运行',
+      cancelling: '停止中...',
       loading: '正在加载运行记录...',
       empty: '暂无运行记录',
       selectHint: '选择左侧运行记录查看详情',

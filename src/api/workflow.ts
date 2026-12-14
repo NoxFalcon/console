@@ -268,6 +268,20 @@ export function getWorkflowRun(id: string, runId: string): Promise<WorkflowRunDe
 }
 
 /**
+ * 取消正在运行的工作流实例。
+ *
+ * @param id 工作流唯一标识
+ * @param runId 运行实例唯一标识
+ * @return 更新后的运行详情
+ */
+export function cancelWorkflowRun(id: string, runId: string): Promise<WorkflowRunDetail> {
+  return request<WorkflowRunDetail>({
+    url: `/api/v1/workflows/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/cancel`,
+    method: 'POST',
+  })
+}
+
+/**
  * 订阅指定工作流的实时执行事件流（基于 fetch + SSE，支持携带 Bearer 鉴权头与自动重连）。
  *
  * @param id 工作流唯一标识
