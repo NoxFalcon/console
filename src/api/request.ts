@@ -4,6 +4,7 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios'
+import { i18n } from '../i18n'
 import { clearSession, getSessionToken } from '../utils/authStorage'
 import { getApiBaseUrl, normalizeApiBaseUrl } from '../utils/endpoint'
 import { ApiError, type ApiResponse } from './types'
@@ -22,7 +23,7 @@ const httpClient = axios.create({
 })
 
 /**
- * 请求拦截器：动态解析后端基址并按需注入 Bearer 会话令牌。
+ * 请求拦截器：动态解析后端基址、同步界面语言请求头，并按需注入 Bearer 会话令牌。
  *
  * @param config Axios 内部请求配置
  * @return 处理后的请求配置
@@ -30,6 +31,10 @@ const httpClient = axios.create({
 function handleRequestConfig(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
   config.baseURL =
     config.baseURL !== undefined ? normalizeApiBaseUrl(config.baseURL) : getApiBaseUrl()
+
+  if (!config.headers['Accept-Language']) {
+    config.headers['Accept-Language'] = i18n.global.locale.value
+  }
 
   if (!config.skipAuth) {
     const token = getSessionToken()
