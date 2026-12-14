@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { listDevices, type DeviceSummary } from '../../api/device'
 import { ApiError } from '../../api/types'
 import {
   getWorkflow,
+  subscribeWorkflowEvents,
   triggerWorkflowRun,
   updateWorkflow,
   type WorkflowEdge,
   type WorkflowNode,
+  type WorkflowRunEvent,
 } from '../../api/workflow'
 import logoUrl from '../../assets/logo.svg'
 import WorkflowCanvas, { type WorkflowNodeTypeOption } from './components/WorkflowCanvas.vue'
@@ -22,6 +24,8 @@ const route = useRoute()
 const workflowId = computed(() => String(route.params.id ?? ''))
 const activeTab = ref<'editor' | 'runs'>('editor')
 const latestRunId = ref('')
+const latestRunEvent = ref<WorkflowRunEvent | null>(null)
+const liveNodeStatuses = ref<Record<string, string>>({})
 const loading = ref(false)
 const saving = ref(false)
 const triggering = ref(false)
@@ -253,6 +257,11 @@ async function handleTriggerRun(): Promise<void> {
   try {
     const run = await triggerWorkflowRun(workflowId.value)
     latestRunId.value = run.runId
+    const seededStatuses: Record<string, string> = {}
+    for (const node of run.nodes) {
+      seededStatuses[node.nodeId] = node.status
+    }
+    liveNodeStatuses.value = seededStatuses
     statusNotice.value = t('workflows.triggeredNotice', {
       runId: run.runId,
       status: run.status,
@@ -269,8 +278,70 @@ async function handleTriggerRun(): Promise<void> {
   }
 }
 
+let stopWorkflowEvents: (() => void) | null = null
+
+/**
+ * 处理后端 SSE 推送的工作流运行事件，实时同步画布节点状态与运行面板。
+ *
+ * @param event 工作流执行事件
+ * @return 无返回值
+ */
+function handleWorkflowEvent(event: WorkflowRunEvent): void {
+  latestRunEvent.value = event
+
+  if (event.type === 'RUN_STARTED') {
+    latestRunId.value = event.runId
+    liveNodeStatuses.value = {}
+    return
+  }
+
+  if (event.type === 'NODE_UPDATED' && event.nodeId) {
+    liveNodeStatuses.value = {
+      ...liveNodeStatuses.value,
+      [event.nodeId]: event.status,
+    }
+    return
+  }
+
+  if (event.type === 'RUN_COMPLETED' && event.runId === latestRunId.value) {
+    statusNotice.value = t('workflows.triggeredNotice', {
+      runId: event.runId,
+      status: event.status,
+    })
+  }
+}
+
+/**
+ * 重新建立当前工作流的 SSE 事件订阅。
+ *
+ * @return 无返回值
+ */
+function reconnectEventStream(): void {
+  stopWorkflowEvents?.()
+  stopWorkflowEvents = null
+  if (!workflowId.value) {
+    return
+  }
+  stopWorkflowEvents = subscribeWorkflowEvents(workflowId.value, {
+    onEvent: handleWorkflowEvent,
+  })
+}
+
+watch(workflowId, () => {
+  liveNodeStatuses.value = {}
+  latestRunEvent.value = null
+  void loadEditorData()
+  reconnectEventStream()
+})
+
 onMounted(() => {
   void loadEditorData()
+  reconnectEventStream()
+})
+
+onBeforeUnmount(() => {
+  stopWorkflowEvents?.()
+  stopWorkflowEvents = null
 })
 </script>
 
@@ -347,6 +418,7 @@ onMounted(() => {
         :nodes="nodes"
         :edges="edges"
         :selected-node-id="selectedNodeId"
+        :node-statuses="liveNodeStatuses"
         @add-node="handleAddNode"
         @select-node="selectedNodeId = $event"
         @open-node="handleOpenNode"
@@ -355,7 +427,12 @@ onMounted(() => {
         @remove-edge="handleRemoveEdge"
       />
 
-      <WorkflowRunsPanel v-else :workflow-id="workflowId" :focus-run-id="latestRunId" />
+      <WorkflowRunsPanel
+        v-else
+        :workflow-id="workflowId"
+        :focus-run-id="latestRunId"
+        :live-event="latestRunEvent"
+      />
     </main>
 
     <WorkflowNodeInspector

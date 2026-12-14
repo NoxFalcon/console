@@ -1,3 +1,5 @@
+import { getSessionToken } from '../utils/authStorage'
+import { getApiBaseUrl } from '../utils/endpoint'
 import { request } from './request'
 
 export interface NodePosition {
@@ -75,6 +77,22 @@ export interface WorkflowRunDetail {
   startedAt: number
   finishedAt: number | null
   nodes: WorkflowNodeRun[]
+}
+
+export type WorkflowRunEventType = 'RUN_STARTED' | 'NODE_UPDATED' | 'RUN_COMPLETED'
+
+export interface WorkflowRunEvent {
+  type: WorkflowRunEventType
+  workflowId: string
+  runId: string
+  status: string
+  nodeId?: string | null
+  nodeType?: string | null
+  taskId?: string | null
+  output?: Record<string, unknown> | null
+  error?: string | null
+  startedAt?: number | null
+  finishedAt?: number | null
 }
 
 /**
@@ -182,4 +200,106 @@ export function getWorkflowRun(id: string, runId: string): Promise<WorkflowRunDe
     url: `/api/v1/workflows/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}`,
     method: 'GET',
   })
+}
+
+/**
+ * 订阅指定工作流的实时执行事件流（基于 fetch + SSE，支持携带 Bearer 鉴权头与自动重连）。
+ *
+ * @param id 工作流唯一标识
+ * @param handlers 事件回调与错误处理
+ * @return 用于取消订阅的清理函数
+ */
+export function subscribeWorkflowEvents(
+  id: string,
+  handlers: {
+    onEvent: (event: WorkflowRunEvent) => void
+    onError?: (error: unknown) => void
+  },
+): () => void {
+  const controller = new AbortController()
+  let closed = false
+  let reconnectTimer: number | undefined
+
+  const connect = async (): Promise<void> => {
+    if (closed) {
+      return
+    }
+    try {
+      const baseUrl = getApiBaseUrl()
+      const url = `${baseUrl}/api/v1/workflows/${encodeURIComponent(id)}/events`
+      const headers: Record<string, string> = {
+        Accept: 'text/event-stream',
+      }
+      const token = getSessionToken()
+      if (token) {
+        headers.Authorization = `Bearer ${token}`
+      }
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers,
+        signal: controller.signal,
+      })
+      if (!response.ok || !response.body) {
+        throw new Error(`SSE connection failed with status ${response.status}`)
+      }
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder('utf-8')
+      let buffer = ''
+
+      while (!closed) {
+        const { done, value } = await reader.read()
+        if (done) {
+          break
+        }
+        buffer += decoder.decode(value, { stream: true })
+        const chunks = buffer.split(/\r?\n\r?\n/)
+        buffer = chunks.pop() ?? ''
+
+        for (const chunk of chunks) {
+          let eventName = ''
+          const dataLines: string[] = []
+          for (const rawLine of chunk.split(/\r?\n/)) {
+            if (rawLine.startsWith('event:')) {
+              eventName = rawLine.slice(6).trim()
+            } else if (rawLine.startsWith('data:')) {
+              dataLines.push(rawLine.slice(5).trim())
+            }
+          }
+          if (dataLines.length === 0 || eventName === 'connected') {
+            continue
+          }
+          try {
+            const parsed = JSON.parse(dataLines.join('\n')) as WorkflowRunEvent
+            if (parsed && parsed.runId && parsed.type) {
+              handlers.onEvent(parsed)
+            }
+          } catch {
+            // 忽略非 JSON 心跳或注释帧
+          }
+        }
+      }
+    } catch (error) {
+      if (!closed) {
+        handlers.onError?.(error)
+      }
+    }
+
+    if (!closed) {
+      reconnectTimer = window.setTimeout(() => {
+        void connect()
+      }, 2000)
+    }
+  }
+
+  void connect()
+
+  return () => {
+    closed = true
+    if (reconnectTimer !== undefined) {
+      window.clearTimeout(reconnectTimer)
+    }
+    controller.abort()
+  }
 }

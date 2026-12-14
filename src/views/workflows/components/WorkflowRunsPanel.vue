@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../../../api/types'
 import {
@@ -7,16 +7,19 @@ import {
   listWorkflowRuns,
   type WorkflowNodeRun,
   type WorkflowRunDetail,
+  type WorkflowRunEvent,
   type WorkflowRunSummary,
 } from '../../../api/workflow'
 
 interface Props {
   workflowId: string
   focusRunId?: string
+  liveEvent?: WorkflowRunEvent | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   focusRunId: '',
+  liveEvent: null,
 })
 
 const { t, locale } = useI18n()
@@ -28,8 +31,6 @@ const runDetail = ref<WorkflowRunDetail | null>(null)
 const loadingDetail = ref(false)
 const errorMessage = ref('')
 const expandedNodes = ref<Set<string>>(new Set())
-
-let pollTimer: number | undefined
 
 /**
  * 判断运行状态是否仍处于非终态（需要继续轮询）。
@@ -250,25 +251,122 @@ watch(
   },
 )
 
+/**
+ * 应用来自 SSE 的实时执行事件，原地更新运行列表与当前选中运行的节点状态。
+ *
+ * @param event 工作流执行事件
+ * @return 无返回值
+ */
+function applyLiveEvent(event: WorkflowRunEvent): void {
+  if (event.workflowId !== props.workflowId) {
+    return
+  }
+
+  if (event.type === 'RUN_STARTED') {
+    if (!runs.value.some((item) => item.runId === event.runId)) {
+      runs.value = [
+        {
+          runId: event.runId,
+          workflowId: event.workflowId,
+          status: event.status,
+          error: event.error ?? null,
+          startedAt: event.startedAt ?? Math.floor(Date.now() / 1000),
+          finishedAt: null,
+        },
+        ...runs.value,
+      ]
+    }
+    if (
+      !selectedRunId.value ||
+      selectedRunId.value === event.runId ||
+      props.focusRunId === event.runId
+    ) {
+      void selectRun(event.runId, true)
+    }
+    return
+  }
+
+  if (event.type === 'RUN_COMPLETED') {
+    runs.value = runs.value.map((item) =>
+      item.runId === event.runId
+        ? {
+            ...item,
+            status: event.status,
+            error: event.error ?? null,
+            finishedAt: event.finishedAt ?? item.finishedAt,
+          }
+        : item,
+    )
+    if (runDetail.value?.runId === event.runId) {
+      runDetail.value = {
+        ...runDetail.value,
+        status: event.status,
+        error: event.error ?? null,
+        finishedAt: event.finishedAt ?? runDetail.value.finishedAt,
+      }
+    }
+    return
+  }
+
+  if (event.type === 'NODE_UPDATED' && event.nodeId && runDetail.value?.runId === event.runId) {
+    const existingIndex = runDetail.value.nodes.findIndex((item) => item.nodeId === event.nodeId)
+    const updatedNode: WorkflowNodeRun = {
+      nodeId: event.nodeId,
+      nodeType: event.nodeType ?? runDetail.value.nodes[existingIndex]?.nodeType ?? '',
+      taskId:
+        event.taskId !== undefined
+          ? event.taskId
+          : (runDetail.value.nodes[existingIndex]?.taskId ?? null),
+      status: event.status,
+      output:
+        event.output !== undefined
+          ? event.output
+          : (runDetail.value.nodes[existingIndex]?.output ?? null),
+      error:
+        event.error !== undefined
+          ? event.error
+          : (runDetail.value.nodes[existingIndex]?.error ?? null),
+      startedAt:
+        event.startedAt !== undefined
+          ? event.startedAt
+          : (runDetail.value.nodes[existingIndex]?.startedAt ?? null),
+      finishedAt:
+        event.finishedAt !== undefined
+          ? event.finishedAt
+          : (runDetail.value.nodes[existingIndex]?.finishedAt ?? null),
+    }
+
+    const nextNodes = [...runDetail.value.nodes]
+    if (existingIndex >= 0) {
+      nextNodes[existingIndex] = updatedNode
+    } else {
+      nextNodes.push(updatedNode)
+    }
+    runDetail.value = {
+      ...runDetail.value,
+      nodes: nextNodes,
+    }
+
+    const upper = event.status.toUpperCase()
+    if (upper === 'FAILED' || upper === 'ERROR') {
+      const nextExpanded = new Set(expandedNodes.value)
+      nextExpanded.add(event.nodeId)
+      expandedNodes.value = nextExpanded
+    }
+  }
+}
+
+watch(
+  () => props.liveEvent,
+  (event) => {
+    if (event) {
+      applyLiveEvent(event)
+    }
+  },
+)
+
 onMounted(() => {
   void loadRuns()
-  pollTimer = window.setInterval(() => {
-    if (
-      !document.hidden &&
-      !loadingList.value &&
-      !loadingDetail.value &&
-      runDetail.value &&
-      isActiveStatus(runDetail.value.status)
-    ) {
-      void loadRuns(true)
-    }
-  }, 3000)
-})
-
-onBeforeUnmount(() => {
-  if (pollTimer !== undefined) {
-    window.clearInterval(pollTimer)
-  }
 })
 </script>
 

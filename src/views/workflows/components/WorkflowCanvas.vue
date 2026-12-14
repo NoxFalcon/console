@@ -25,10 +25,12 @@ interface Props {
   nodes: WorkflowNode[]
   edges: WorkflowEdge[]
   selectedNodeId?: string
+  nodeStatuses?: Record<string, string>
 }
 
 const props = withDefaults(defineProps<Props>(), {
   selectedNodeId: '',
+  nodeStatuses: () => ({}),
 })
 
 const emit = defineEmits<{
@@ -207,6 +209,23 @@ function handleEdgeClick(event: EdgeMouseEvent): void {
  *
  * @return 无返回值
  */
+function nodeRunStatusClass(nodeId: string): string {
+  const status = props.nodeStatuses[nodeId]?.toUpperCase()
+  if (status === 'RUNNING' || status === 'PENDING' || status === 'QUEUED') {
+    return 'is-run-running'
+  }
+  if (status === 'SUCCEEDED' || status === 'SUCCESS') {
+    return 'is-run-succeeded'
+  }
+  if (status === 'FAILED' || status === 'ERROR') {
+    return 'is-run-failed'
+  }
+  if (status === 'SKIPPED') {
+    return 'is-run-skipped'
+  }
+  return ''
+}
+
 function handleResetView(): void {
   void fitView({ padding: 0.25, duration: 150 })
 }
@@ -292,11 +311,14 @@ function handleResetView(): void {
         <template #node-workflow-node="{ data }">
           <article
             class="node-card"
-            :class="{
-              'is-selected': data.id === selectedNodeId,
-              'is-disabled': data.disabled,
-              'is-trigger': isTriggerNode(data.type),
-            }"
+            :class="[
+              {
+                'is-selected': data.id === selectedNodeId,
+                'is-disabled': data.disabled,
+                'is-trigger': isTriggerNode(data.type),
+              },
+              nodeRunStatusClass(data.id),
+            ]"
           >
             <Handle
               v-if="!isTriggerNode(data.type)"
@@ -313,7 +335,16 @@ function handleResetView(): void {
               </button>
             </div>
             <div class="node-cmd mono">{{ getNodePreview(data) }}</div>
-            <div class="node-type mono">{{ data.type }}</div>
+            <div class="node-foot">
+              <span class="node-type mono">{{ data.type }}</span>
+              <span
+                v-if="props.nodeStatuses[data.id]"
+                class="node-live-badge mono"
+                :class="nodeRunStatusClass(data.id)"
+              >
+                {{ props.nodeStatuses[data.id] }}
+              </span>
+            </div>
 
             <Handle id="default" type="source" :position="Position.Right" class="nf-handle" />
           </article>
@@ -534,9 +565,58 @@ function handleResetView(): void {
   margin-bottom: 4px;
 }
 
+.node-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .node-type {
   font-size: 11px;
   color: #9ca3af;
+}
+
+.node-card.is-run-running {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+
+.node-card.is-run-succeeded {
+  border-color: #16a34a;
+}
+
+.node-card.is-run-failed {
+  border-color: #dc2626;
+}
+
+.node-live-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+.node-live-badge.is-run-running {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.node-live-badge.is-run-succeeded {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+
+.node-live-badge.is-run-failed {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.node-live-badge.is-run-skipped {
+  background-color: #f3f4f6;
+  color: #6b7280;
 }
 
 :deep(.nf-handle) {
