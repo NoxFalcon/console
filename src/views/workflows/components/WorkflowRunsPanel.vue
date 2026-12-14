@@ -5,6 +5,7 @@ import { ApiError } from '../../../api/types'
 import {
   getWorkflowRun,
   listWorkflowRuns,
+  type WorkflowNodeRun,
   type WorkflowRunDetail,
   type WorkflowRunSummary,
 } from '../../../api/workflow'
@@ -26,6 +27,7 @@ const selectedRunId = ref('')
 const runDetail = ref<WorkflowRunDetail | null>(null)
 const loadingDetail = ref(false)
 const errorMessage = ref('')
+const expandedNodes = ref<Set<string>>(new Set())
 
 let pollTimer: number | undefined
 
@@ -82,17 +84,77 @@ function formatTimestamp(timestampSec: number): string {
 }
 
 /**
- * 格式化节点输出 JSON 载荷用于只读展示。
+ * 计算起止时间戳之间的耗时文本。
+ *
+ * @param startedAt 开始时间戳（秒）
+ * @param finishedAt 结束时间戳（秒）
+ * @return 格式化后的耗时文本
+ */
+function formatDuration(startedAt: number | null, finishedAt: number | null): string {
+  if (startedAt === null || finishedAt === null) {
+    return '—'
+  }
+  const seconds = Math.max(0, finishedAt - startedAt)
+  if (seconds < 60) {
+    return `${seconds}s`
+  }
+  const mins = Math.floor(seconds / 60)
+  const rem = seconds % 60
+  return `${mins}m ${rem}s`
+}
+
+/**
+ * 格式化节点输出载荷为 CI 步骤日志文本（优先展示 exitCode/stdout/stderr）。
  *
  * @param output 节点输出对象
- * @return 格式化后的 JSON 字符串
+ * @return 格式化后的日志文本
  */
-function formatOutput(output: Record<string, unknown>): string {
+function formatStepOutput(output: Record<string, unknown>): string {
+  const parts: string[] = []
+  if (typeof output.exitCode === 'number') {
+    parts.push(`${t('workflows.runs.exitCode')}: ${output.exitCode}`)
+  }
+  if (typeof output.stdout === 'string' && output.stdout.length > 0) {
+    parts.push(output.stdout.trimEnd())
+  }
+  if (typeof output.stderr === 'string' && output.stderr.length > 0) {
+    parts.push(`[stderr]\n${output.stderr.trimEnd()}`)
+  }
+  if (parts.length > 0) {
+    return parts.join('\n')
+  }
+
   try {
     return JSON.stringify(output, null, 2)
   } catch {
     return String(output)
   }
+}
+
+/**
+ * 切换指定执行步骤的展开与折叠状态。
+ *
+ * @param nodeId 节点标识
+ * @return 无返回值
+ */
+function toggleNodeExpand(nodeId: string): void {
+  const next = new Set(expandedNodes.value)
+  if (next.has(nodeId)) {
+    next.delete(nodeId)
+  } else {
+    next.add(nodeId)
+  }
+  expandedNodes.value = next
+}
+
+/**
+ * 判断节点是否包含可展开的日志、错误或任务信息。
+ *
+ * @param nodeRun 节点运行记录
+ * @return 可展开返回 true
+ */
+function hasStepDetails(nodeRun: WorkflowNodeRun): boolean {
+  return Boolean(nodeRun.taskId || nodeRun.error || nodeRun.output)
 }
 
 /**
@@ -151,7 +213,18 @@ async function selectRun(runId: string, silent = false): Promise<void> {
   }
 
   try {
-    runDetail.value = await getWorkflowRun(props.workflowId, runId)
+    const detail = await getWorkflowRun(props.workflowId, runId)
+    runDetail.value = detail
+    if (!silent) {
+      const autoExpanded = new Set<string>()
+      for (const nodeRun of detail.nodes) {
+        const upper = nodeRun.status.toUpperCase()
+        if (upper === 'FAILED' || upper === 'ERROR' || isActiveStatus(upper)) {
+          autoExpanded.add(nodeRun.nodeId)
+        }
+      }
+      expandedNodes.value = autoExpanded
+    }
   } catch (error) {
     if (!silent) {
       runDetail.value = null
@@ -230,9 +303,14 @@ onBeforeUnmount(() => {
                 <span class="status-dot" :class="statusClass(item.status)" />
                 <span class="mono">{{ item.status }}</span>
               </span>
+              <span class="run-duration mono tabular">
+                {{ formatDuration(item.startedAt, item.finishedAt) }}
+              </span>
+            </div>
+            <div class="run-item-bottom">
+              <span class="run-item-id mono">{{ item.runId }}</span>
               <span class="run-time mono tabular">{{ formatTimestamp(item.startedAt) }}</span>
             </div>
-            <div class="run-item-id mono">{{ item.runId }}</div>
           </button>
         </li>
       </ul>
@@ -253,73 +331,97 @@ onBeforeUnmount(() => {
 
       <div v-else class="detail-content">
         <section class="summary-card">
-          <dl class="summary-grid">
-            <div class="summary-item">
-              <dt>{{ t('workflows.runs.status') }}</dt>
-              <dd class="status-cell">
-                <span class="status-dot" :class="statusClass(runDetail.status)" />
-                <span class="mono">{{ runDetail.status }}</span>
-              </dd>
-            </div>
-            <div class="summary-item">
+          <div class="summary-top">
+            <span class="status-badge">
+              <span class="status-dot" :class="statusClass(runDetail.status)" />
+              <span class="mono">{{ runDetail.status }}</span>
+            </span>
+            <span class="summary-id mono">{{ runDetail.runId }}</span>
+          </div>
+
+          <dl class="summary-metrics">
+            <div class="metric-item">
               <dt>{{ t('workflows.runs.startedAt') }}</dt>
               <dd class="mono tabular">{{ formatTimestamp(runDetail.startedAt) }}</dd>
             </div>
-            <div class="summary-item">
+            <div class="metric-item">
               <dt>{{ t('workflows.runs.finishedAt') }}</dt>
               <dd class="mono tabular">
                 {{ runDetail.finishedAt !== null ? formatTimestamp(runDetail.finishedAt) : '—' }}
               </dd>
             </div>
-            <div class="summary-item is-full">
-              <dt>{{ t('workflows.runs.runId') }}</dt>
-              <dd class="mono">{{ runDetail.runId }}</dd>
-            </div>
-            <div v-if="runDetail.error" class="summary-item is-full">
-              <dt>{{ t('workflows.runs.error') }}</dt>
-              <dd class="error-text mono">{{ runDetail.error }}</dd>
+            <div class="metric-item">
+              <dt>{{ t('workflows.runs.duration') }}</dt>
+              <dd class="mono tabular">
+                {{ formatDuration(runDetail.startedAt, runDetail.finishedAt) }}
+              </dd>
             </div>
           </dl>
+
+          <p v-if="runDetail.error" class="summary-error mono">
+            {{ runDetail.error }}
+          </p>
         </section>
 
-        <section class="nodes-section">
-          <h3 class="nodes-title">{{ t('workflows.runs.nodesTitle') }}</h3>
+        <section class="steps-card">
+          <header class="steps-head">
+            <h3 class="steps-title">{{ t('workflows.runs.nodesTitle') }}</h3>
+            <span class="steps-count tabular">{{ runDetail.nodes.length }}</span>
+          </header>
 
-          <div v-if="runDetail.nodes.length === 0" class="empty-nodes">
+          <div v-if="runDetail.nodes.length === 0" class="empty-steps">
             {{ t('workflows.runs.noNodes') }}
           </div>
 
-          <div v-else class="nodes-list">
-            <article
+          <div v-else class="steps-list">
+            <div
               v-for="nodeRun in runDetail.nodes"
               :key="nodeRun.nodeId"
-              class="node-run-card"
+              class="step-row"
               :class="{ 'is-skipped': nodeRun.status.toUpperCase() === 'SKIPPED' }"
             >
-              <header class="node-run-head">
-                <div class="node-run-id">
-                  <span class="mono">{{ nodeRun.nodeId }}</span>
-                  <span class="node-run-type mono">{{ nodeRun.nodeType }}</span>
-                </div>
-                <span class="status-cell">
+              <button
+                type="button"
+                class="step-trigger"
+                :disabled="!hasStepDetails(nodeRun)"
+                @click="toggleNodeExpand(nodeRun.nodeId)"
+              >
+                <span class="step-left">
+                  <span class="step-chevron mono">
+                    {{
+                      !hasStepDetails(nodeRun) ? '·' : expandedNodes.has(nodeRun.nodeId) ? '▾' : '▸'
+                    }}
+                  </span>
                   <span class="status-dot" :class="statusClass(nodeRun.status)" />
-                  <span class="mono">{{ nodeRun.status }}</span>
+                  <span class="step-name mono">{{ nodeRun.nodeId }}</span>
+                  <span class="step-type mono">{{ nodeRun.nodeType }}</span>
                 </span>
-              </header>
 
-              <div v-if="nodeRun.taskId" class="node-run-meta mono">
-                {{ t('workflows.runs.taskId') }}: {{ nodeRun.taskId }}
+                <span class="step-right">
+                  <span class="step-status mono">{{ nodeRun.status }}</span>
+                  <span class="step-duration mono tabular">
+                    {{ formatDuration(nodeRun.startedAt, nodeRun.finishedAt) }}
+                  </span>
+                </span>
+              </button>
+
+              <div
+                v-if="hasStepDetails(nodeRun) && expandedNodes.has(nodeRun.nodeId)"
+                class="step-body"
+              >
+                <div v-if="nodeRun.taskId" class="step-meta mono">
+                  {{ t('workflows.runs.taskId') }}: {{ nodeRun.taskId }}
+                </div>
+
+                <p v-if="nodeRun.error" class="step-error mono">
+                  {{ nodeRun.error }}
+                </p>
+
+                <pre v-if="nodeRun.output" class="step-log mono">{{
+                  formatStepOutput(nodeRun.output)
+                }}</pre>
               </div>
-
-              <p v-if="nodeRun.error" class="node-run-error mono">
-                {{ nodeRun.error }}
-              </p>
-
-              <div v-if="nodeRun.output" class="node-run-output">
-                <div class="output-label">{{ t('workflows.runs.output') }}</div>
-                <pre class="output-pre mono">{{ formatOutput(nodeRun.output) }}</pre>
-              </div>
-            </article>
+            </div>
           </div>
         </section>
       </div>
@@ -412,16 +514,19 @@ onBeforeUnmount(() => {
   background-color: #eff6ff;
 }
 
-.run-item-top {
+.run-item-top,
+.run-item-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
+.run-duration,
 .run-time {
   font-size: 11px;
   color: #6b7280;
+  flex-shrink: 0;
 }
 
 .run-item-id {
@@ -457,7 +562,7 @@ onBeforeUnmount(() => {
 }
 
 .detail-content {
-  max-width: 860px;
+  max-width: 900px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -470,103 +575,185 @@ onBeforeUnmount(() => {
   border-radius: 8px;
 }
 
-.summary-grid {
+.summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.summary-id {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.summary-metrics {
   margin: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
-.summary-item {
+.metric-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.summary-item.is-full {
-  grid-column: 1 / -1;
-}
-
-.summary-item dt {
+.metric-item dt {
   margin: 0;
   font-size: 12px;
   color: #6b7280;
 }
 
-.summary-item dd {
+.metric-item dd {
   margin: 0;
   font-size: 13px;
   color: #111827;
-  word-break: break-all;
 }
 
-.error-text {
-  color: #dc2626 !important;
+.summary-error {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #dc2626;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
 }
 
-.nodes-title {
-  margin: 0 0 12px;
-  font-size: 14px;
+.steps-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.steps-head {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #fafafa;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.steps-title {
+  margin: 0;
+  font-size: 13px;
   font-weight: 600;
   color: #111827;
 }
 
-.empty-nodes {
-  padding: 24px;
+.steps-count {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.empty-steps {
+  padding: 24px 16px;
   font-size: 13px;
   color: #6b7280;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
 }
 
-.nodes-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.step-row {
+  border-bottom: 1px solid #e5e7eb;
 }
 
-.node-run-card {
-  padding: 16px 20px;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+.step-row:last-child {
+  border-bottom: none;
 }
 
-.node-run-card.is-skipped {
-  background-color: #fafafa;
-  opacity: 0.72;
+.step-row.is-skipped {
+  opacity: 0.65;
 }
 
-.node-run-head {
+.step-trigger {
+  width: 100%;
+  padding: 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  background-color: #ffffff;
+  border: none;
+  text-align: left;
+  cursor: pointer;
 }
 
-.node-run-id {
+.step-trigger:hover:not(:disabled) {
+  background-color: #fafafa;
+}
+
+.step-trigger:disabled {
+  cursor: default;
+}
+
+.step-left,
+.step-right {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.step-chevron {
+  width: 12px;
+  font-size: 11px;
+  color: #6b7280;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.step-name {
   font-size: 13px;
   font-weight: 500;
   color: #111827;
 }
 
-.node-run-type {
+.step-type {
   font-size: 11px;
   color: #6b7280;
 }
 
-.node-run-meta {
-  margin-top: 8px;
+.step-status {
+  font-size: 11px;
+  color: #4b5563;
+}
+
+.step-duration {
+  min-width: 44px;
+  font-size: 12px;
+  color: #6b7280;
+  text-align: right;
+}
+
+.step-body {
+  padding: 0 16px 14px 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step-meta {
   font-size: 12px;
   color: #6b7280;
 }
 
-.node-run-error {
-  margin: 10px 0 0;
+.step-error {
+  margin: 0;
   padding: 8px 10px;
   font-size: 12px;
   color: #dc2626;
@@ -575,25 +762,18 @@ onBeforeUnmount(() => {
   border-radius: 6px;
 }
 
-.node-run-output {
-  margin-top: 12px;
-}
-
-.output-label {
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.output-pre {
+.step-log {
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px 14px;
   font-size: 12px;
+  line-height: 1.55;
   color: #111827;
   background-color: #fafafa;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
   overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .status-cell {
