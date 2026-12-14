@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { ApiError } from '../../api/types'
@@ -187,50 +187,71 @@ function toggleNodeExpand(nodeId: string): void {
   expandedNodes.value = next
 }
 
+let pollTimer: number | null = null
+let pollingBusy = false
+let unmounted = false
+
 /**
  * 选中运行记录并加载其节点执行步骤详情。
  *
  * @param item 运行摘要记录
+ * @param silent 是否静默刷新（不展示加载态并保留展开状态）
  * @return 异步操作 Promise
  */
-async function selectRun(item: GlobalWorkflowRunSummary): Promise<void> {
+async function selectRun(item: GlobalWorkflowRunSummary, silent = false): Promise<void> {
   selectedRun.value = item
-  loadingDetail.value = true
+  if (!silent) {
+    loadingDetail.value = true
+  }
   pageError.value = ''
 
   try {
     const detail = await getWorkflowRun(item.workflowId, item.runId)
     runDetail.value = detail
-    // 默认仅展开失败或运行中的步骤，成功与跳过步骤保持折叠
-    const autoExpanded = new Set<string>()
-    for (const nodeRun of detail.nodes) {
-      if (
-        (nodeRun.status === 'FAILED' || nodeRun.status === 'RUNNING') &&
-        hasStepDetails(nodeRun)
-      ) {
-        autoExpanded.add(nodeRun.nodeId)
+    if (!silent) {
+      // 默认仅展开失败或运行中的步骤，成功与跳过步骤保持折叠
+      const autoExpanded = new Set<string>()
+      for (const nodeRun of detail.nodes) {
+        if (
+          (nodeRun.status === 'FAILED' || nodeRun.status === 'RUNNING') &&
+          hasStepDetails(nodeRun)
+        ) {
+          autoExpanded.add(nodeRun.nodeId)
+        }
       }
+      expandedNodes.value = autoExpanded
     }
-    expandedNodes.value = autoExpanded
   } catch (error) {
-    runDetail.value = null
+    if (!silent) {
+      runDetail.value = null
+    }
     if (error instanceof ApiError || error instanceof Error) {
       pageError.value = error.message
     } else {
       pageError.value = 'Failed to load run tasks'
     }
   } finally {
-    loadingDetail.value = false
+    if (!silent) {
+      loadingDetail.value = false
+    }
   }
 }
 
 /**
  * 加载全局工作流运行记录列表并同步当前选中详情。
  *
+ * @param silent 是否静默刷新（不闪烁加载状态）
  * @return 异步操作 Promise
  */
-async function loadRuns(): Promise<void> {
-  loading.value = true
+async function loadRuns(silent = false): Promise<void> {
+  if (silent && (loading.value || pollingBusy)) {
+    return
+  }
+  if (silent) {
+    pollingBusy = true
+  } else {
+    loading.value = true
+  }
   pageError.value = ''
 
   try {
@@ -243,7 +264,7 @@ async function loadRuns(): Promise<void> {
     const matched = currentId ? runs.value.find((item) => item.runId === currentId) : undefined
     const target = matched ?? runs.value[0] ?? null
     if (target) {
-      await selectRun(target)
+      await selectRun(target, silent && Boolean(matched))
     } else {
       selectedRun.value = null
       runDetail.value = null
@@ -255,7 +276,11 @@ async function loadRuns(): Promise<void> {
       pageError.value = 'Failed to load executions'
     }
   } finally {
-    loading.value = false
+    if (silent) {
+      pollingBusy = false
+    } else {
+      loading.value = false
+    }
   }
 }
 
@@ -301,8 +326,47 @@ async function handleCancel(item: GlobalWorkflowRunSummary): Promise<void> {
   }
 }
 
+/**
+ * 清理后台静默轮询定时器。
+ *
+ * @return 无返回值
+ */
+function stopPolling(): void {
+  if (pollTimer !== null) {
+    window.clearTimeout(pollTimer)
+    pollTimer = null
+  }
+}
+
+/**
+ * 按当前是否存在运行中任务动态安排下一次静默轮询。
+ *
+ * @return 无返回值
+ */
+function scheduleNextPoll(): void {
+  if (unmounted) {
+    return
+  }
+  stopPolling()
+  const hasActive = runs.value.some((item) => isActiveStatus(item.status))
+  const delayMs = hasActive ? 3000 : 5000
+  pollTimer = window.setTimeout(() => {
+    void loadRuns(true).finally(() => {
+      scheduleNextPoll()
+    })
+  }, delayMs)
+}
+
 onMounted(() => {
-  void loadRuns()
+  unmounted = false
+  void loadRuns().finally(() => {
+    scheduleNextPoll()
+  })
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  stopPolling()
 })
 </script>
 
@@ -328,7 +392,12 @@ onMounted(() => {
           </button>
         </div>
 
-        <button type="button" class="refresh-btn" :disabled="loading" @click="loadRuns">
+        <button
+          type="button"
+          class="refresh-btn"
+          :disabled="loading"
+          @click="loadRuns(runs.length > 0)"
+        >
           {{ t('executions.refresh') }}
         </button>
       </div>
