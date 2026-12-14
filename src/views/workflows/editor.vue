@@ -42,12 +42,9 @@ const togglingActive = ref(false)
 const nodes = ref<WorkflowNode[]>([])
 const edges = ref<WorkflowEdge[]>([])
 const nodeTypes = ref<WorkflowNodeTypeDescriptor[]>([])
-const selectedTriggerNodeId = ref('')
 const selectedNodeId = ref('')
 const editingNodeId = ref('')
 const devices = ref<DeviceSummary[]>([])
-
-const triggerNodes = computed(() => nodes.value.filter((item) => item.type.startsWith('trigger.')))
 
 const editingNode = computed(
   () => nodes.value.find((item) => item.id === editingNodeId.value) ?? null,
@@ -79,12 +76,6 @@ async function loadEditorData(): Promise<void> {
     edges.value = workflow.edges ?? []
     devices.value = deviceList ?? []
     nodeTypes.value = catalog ?? []
-    if (
-      triggerNodes.value.length > 0 &&
-      !triggerNodes.value.some((n) => n.id === selectedTriggerNodeId.value)
-    ) {
-      selectedTriggerNodeId.value = triggerNodes.value[0].id
-    }
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
       errorMessage.value = error.message
@@ -314,11 +305,7 @@ async function handleTriggerRun(): Promise<void> {
   statusNotice.value = ''
 
   try {
-    const targetTriggerId =
-      triggerNodes.value.length > 1 && selectedTriggerNodeId.value
-        ? selectedTriggerNodeId.value
-        : undefined
-    const run = await triggerWorkflowRun(workflowId.value, targetTriggerId)
+    const run = await triggerWorkflowRun(workflowId.value)
     latestRunId.value = run.runId
     const seededStatuses: Record<string, string> = {}
     for (const node of run.nodes) {
@@ -467,17 +454,6 @@ onBeforeUnmount(() => {
           <span class="active-toggle-dot" />
           {{ active ? t('workflows.activeState.enabled') : t('workflows.activeState.disabled') }}
         </button>
-
-        <select
-          v-if="triggerNodes.length > 1"
-          v-model="selectedTriggerNodeId"
-          class="trigger-select"
-          :disabled="loading || triggering"
-        >
-          <option v-for="trigger in triggerNodes" :key="trigger.id" :value="trigger.id">
-            {{ trigger.label || trigger.type }}
-          </option>
-        </select>
 
         <button type="button" class="action-btn" :disabled="loading || saving" @click="handleSave">
           {{ saving ? t('workflows.editor.saving') : t('workflows.editor.save') }}
@@ -702,8 +678,7 @@ onBeforeUnmount(() => {
 
 .action-btn:disabled,
 .run-btn:disabled,
-.active-toggle-btn:disabled,
-.trigger-select:disabled {
+.active-toggle-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -734,16 +709,6 @@ onBeforeUnmount(() => {
   height: 6px;
   border-radius: 9999px;
   background-color: currentColor;
-}
-
-.trigger-select {
-  height: 32px;
-  padding: 0 8px;
-  font-size: 12px;
-  color: #374151;
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
 }
 
 .editor-body {
