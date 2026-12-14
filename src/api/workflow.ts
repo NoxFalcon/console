@@ -79,6 +79,7 @@ export interface WorkflowNodeTypeDescriptor {
 
 export interface WorkflowNodeRun {
   nodeId: string
+  nodeLabel?: string | null
   nodeType: string
   taskId: string | null
   status: string

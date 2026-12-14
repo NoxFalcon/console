@@ -26,11 +26,23 @@ const runDetail = ref<WorkflowRunDetail | null>(null)
 const expandedNodes = ref<Set<string>>(new Set())
 const pageError = ref('')
 
+/**
+ * 判断运行状态是否仍处于非终态。
+ *
+ * @param status 运行状态字符串
+ * @return 运行中或排队中返回 true
+ */
 function isActiveStatus(status: string): boolean {
   const upper = status.toUpperCase()
   return upper === 'RUNNING' || upper === 'PENDING' || upper === 'QUEUED'
 }
 
+/**
+ * 映射运行状态为页面样式类名。
+ *
+ * @param status 运行状态字符串
+ * @return 对应的样式类名
+ */
 function statusClass(status: string): string {
   const upper = status.toUpperCase()
   if (upper === 'SUCCEEDED') return 'is-ok'
@@ -40,6 +52,12 @@ function statusClass(status: string): string {
   return 'is-off'
 }
 
+/**
+ * 将 Unix 秒级时间戳格式化为完整日期时间。
+ *
+ * @param timestampSec Unix 秒级时间戳
+ * @return 本地化日期时间字符串
+ */
 function formatTimestamp(timestampSec: number): string {
   return new Intl.DateTimeFormat(locale.value, {
     year: 'numeric',
@@ -52,6 +70,12 @@ function formatTimestamp(timestampSec: number): string {
   }).format(new Date(timestampSec * 1000))
 }
 
+/**
+ * 将 Unix 秒级时间戳格式化为列表用紧凑时间。
+ *
+ * @param timestampSec Unix 秒级时间戳
+ * @return 不含年份的本地化时间字符串
+ */
 function formatShortTime(timestampSec: number): string {
   return new Intl.DateTimeFormat(locale.value, {
     month: '2-digit',
@@ -63,6 +87,13 @@ function formatShortTime(timestampSec: number): string {
   }).format(new Date(timestampSec * 1000))
 }
 
+/**
+ * 计算起止时间戳之间的耗时文本。
+ *
+ * @param startedAt 开始时间戳（秒）
+ * @param finishedAt 结束时间戳（秒），为空时按当前时间估算
+ * @return 格式化后的耗时文本
+ */
 function formatDuration(startedAt: number, finishedAt: number | null): string {
   const end = finishedAt ?? Math.floor(Date.now() / 1000)
   const seconds = Math.max(0, end - startedAt)
@@ -72,10 +103,22 @@ function formatDuration(startedAt: number, finishedAt: number | null): string {
   return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
 
+/**
+ * 判断节点运行记录是否包含可展开的日志或错误信息。
+ *
+ * @param nodeRun 节点运行记录
+ * @return 存在错误或输出时返回 true
+ */
 function hasStepDetails(nodeRun: WorkflowNodeRun): boolean {
-  return Boolean(nodeRun.taskId || nodeRun.error || nodeRun.output)
+  return Boolean(nodeRun.error || nodeRun.output)
 }
 
+/**
+ * 将节点输出对象格式化为易读的终端日志文本。
+ *
+ * @param output 节点输出对象
+ * @return 格式化后的输出文本
+ */
 function formatStepOutput(output: Record<string, unknown>): string {
   const parts: string[] = []
   if (typeof output.exitCode === 'number') {
@@ -87,6 +130,13 @@ function formatStepOutput(output: Record<string, unknown>): string {
   if (typeof output.stderr === 'string' && output.stderr.length > 0) {
     parts.push(`[stderr]\n${output.stderr.trimEnd()}`)
   }
+  if (typeof output.branch === 'boolean' || typeof output.branch === 'string') {
+    const conditionParts = [output.left, output.operator, output.right]
+      .filter((v) => v !== undefined && v !== null)
+      .map((v) => String(v))
+    const detail = conditionParts.length > 0 ? ` (${conditionParts.join(' ')})` : ''
+    parts.push(`branch: ${output.branch}${detail}`)
+  }
   if (parts.length > 0) {
     return parts.join('\n')
   }
@@ -97,6 +147,12 @@ function formatStepOutput(output: Record<string, unknown>): string {
   }
 }
 
+/**
+ * 切换指定执行步骤的展开与折叠状态。
+ *
+ * @param nodeId 节点标识
+ * @return 无返回值
+ */
 function toggleNodeExpand(nodeId: string): void {
   const next = new Set(expandedNodes.value)
   if (next.has(nodeId)) {
@@ -107,6 +163,12 @@ function toggleNodeExpand(nodeId: string): void {
   expandedNodes.value = next
 }
 
+/**
+ * 选中运行记录并加载其节点执行步骤详情。
+ *
+ * @param item 运行摘要记录
+ * @return 异步操作 Promise
+ */
 async function selectRun(item: GlobalWorkflowRunSummary): Promise<void> {
   selectedRun.value = item
   loadingDetail.value = true
@@ -115,9 +177,13 @@ async function selectRun(item: GlobalWorkflowRunSummary): Promise<void> {
   try {
     const detail = await getWorkflowRun(item.workflowId, item.runId)
     runDetail.value = detail
+    // 默认仅展开失败或运行中的步骤，成功与跳过步骤保持折叠
     const autoExpanded = new Set<string>()
     for (const nodeRun of detail.nodes) {
-      if (hasStepDetails(nodeRun)) {
+      if (
+        (nodeRun.status === 'FAILED' || nodeRun.status === 'RUNNING') &&
+        hasStepDetails(nodeRun)
+      ) {
         autoExpanded.add(nodeRun.nodeId)
       }
     }
@@ -134,6 +200,11 @@ async function selectRun(item: GlobalWorkflowRunSummary): Promise<void> {
   }
 }
 
+/**
+ * 加载全局工作流运行记录列表并同步当前选中详情。
+ *
+ * @return 异步操作 Promise
+ */
 async function loadRuns(): Promise<void> {
   loading.value = true
   pageError.value = ''
@@ -164,11 +235,23 @@ async function loadRuns(): Promise<void> {
   }
 }
 
+/**
+ * 切换状态筛选条件并重新加载运行记录。
+ *
+ * @param nextStatus 目标筛选状态
+ * @return 异步操作 Promise
+ */
 async function handleSelectStatus(nextStatus: (typeof STATUS_OPTIONS)[number]): Promise<void> {
   statusFilter.value = nextStatus
   await loadRuns()
 }
 
+/**
+ * 取消正在运行的工作流实例并更新列表与详情状态。
+ *
+ * @param item 待取消的运行摘要记录
+ * @return 异步操作 Promise
+ */
 async function handleCancel(item: GlobalWorkflowRunSummary): Promise<void> {
   cancellingId.value = item.runId
   pageError.value = ''
@@ -340,7 +423,12 @@ onMounted(() => {
             </div>
 
             <ul v-else class="steps-list">
-              <li v-for="nodeRun in runDetail.nodes" :key="nodeRun.nodeId" class="step-item">
+              <li
+                v-for="nodeRun in runDetail.nodes"
+                :key="nodeRun.nodeId"
+                class="step-item"
+                :class="statusClass(nodeRun.status)"
+              >
                 <button
                   type="button"
                   class="step-header"
@@ -348,13 +436,18 @@ onMounted(() => {
                   @click="toggleNodeExpand(nodeRun.nodeId)"
                 >
                   <div class="step-left">
-                    <span class="status-dot" :class="statusClass(nodeRun.status)" />
-                    <span class="step-name mono">{{ nodeRun.nodeId }}</span>
-                    <span class="step-type mono">{{ nodeRun.nodeType }}</span>
+                    <span
+                      v-if="hasStepDetails(nodeRun)"
+                      class="step-chevron"
+                      :class="{ expanded: expandedNodes.has(nodeRun.nodeId) }"
+                    >
+                      ▸
+                    </span>
+                    <span v-else class="step-chevron placeholder" />
+                    <span class="step-name">{{ nodeRun.nodeLabel || nodeRun.nodeId }}</span>
                   </div>
 
                   <div class="step-right">
-                    <span class="step-status mono">{{ nodeRun.status }}</span>
                     <span v-if="nodeRun.startedAt !== null" class="step-duration mono tabular">
                       {{ formatDuration(nodeRun.startedAt, nodeRun.finishedAt) }}
                     </span>
@@ -365,9 +458,6 @@ onMounted(() => {
                   v-if="expandedNodes.has(nodeRun.nodeId) && hasStepDetails(nodeRun)"
                   class="step-details"
                 >
-                  <div v-if="nodeRun.taskId" class="step-task mono">
-                    {{ t('workflows.runs.taskId') }}: {{ nodeRun.taskId }}
-                  </div>
                   <p v-if="nodeRun.error" class="step-error">{{ nodeRun.error }}</p>
                   <pre v-if="nodeRun.output" class="step-output mono">{{
                     formatStepOutput(nodeRun.output)
@@ -710,13 +800,44 @@ onMounted(() => {
   list-style: none;
 }
 
+.step-item {
+  border-left: 3px solid transparent;
+  transition: background-color 0.15s ease;
+}
+
 .step-item + .step-item {
   border-top: 1px solid #e5e7eb;
 }
 
+.step-item.is-ok {
+  background-color: #f0fdf4;
+  border-left-color: #16a34a;
+}
+
+.step-item.is-err {
+  background-color: #fef2f2;
+  border-left-color: #dc2626;
+}
+
+.step-item.is-run {
+  background-color: #eff6ff;
+  border-left-color: #2563eb;
+}
+
+.step-item.is-skip,
+.step-item.is-off {
+  background-color: #f9fafb;
+  border-left-color: #d1d5db;
+}
+
+.step-item.is-skip .step-name,
+.step-item.is-off .step-name {
+  color: #6b7280;
+}
+
 .step-header {
   width: 100%;
-  padding: 12px 20px;
+  padding: 10px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -724,6 +845,24 @@ onMounted(() => {
   background: transparent;
   border: none;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.step-item.is-ok .step-header:hover:not(:disabled) {
+  background-color: #dcfce7;
+}
+
+.step-item.is-err .step-header:hover:not(:disabled) {
+  background-color: #fee2e2;
+}
+
+.step-item.is-run .step-header:hover:not(:disabled) {
+  background-color: #dbeafe;
+}
+
+.step-item.is-skip .step-header:hover:not(:disabled),
+.step-item.is-off .step-header:hover:not(:disabled) {
+  background-color: #f3f4f6;
 }
 
 .step-header:disabled {
@@ -734,36 +873,43 @@ onMounted(() => {
 .step-right {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-}
-
-.step-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: #111827;
-}
-
-.step-type {
-  font-size: 11px;
-  color: #6b7280;
-}
-
-.step-status,
-.step-duration {
-  font-size: 12px;
-  color: #4b5563;
-}
-
-.step-details {
-  padding: 0 20px 14px;
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
-.step-task {
+.step-chevron {
+  width: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 11px;
   color: #6b7280;
+  transition: transform 0.15s ease;
+}
+
+.step-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.step-chevron.placeholder {
+  visibility: hidden;
+}
+
+.step-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #111827;
+}
+
+.step-duration {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.step-details {
+  padding: 4px 16px 12px 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .step-error {

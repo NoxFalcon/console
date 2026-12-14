@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '../../../api/types'
 import {
@@ -28,6 +28,8 @@ const { t, locale } = useI18n()
 const runs = ref<WorkflowRunSummary[]>([])
 const loadingList = ref(false)
 const statusFilter = ref('')
+const statusMenuOpen = ref(false)
+const statusFilterRef = ref<HTMLElement | null>(null)
 const selectedRunId = ref('')
 const runDetail = ref<WorkflowRunDetail | null>(null)
 const loadingDetail = ref(false)
@@ -114,15 +116,23 @@ function formatDuration(startedAt: number | null, finishedAt: number | null): st
  * @return 格式化后的日志文本
  */
 function formatStepOutput(output: Record<string, unknown>): string {
-  const parts: string[] = []
-  if (typeof output.exitCode === 'number') {
-    parts.push(`${t('workflows.runs.exitCode')}: ${output.exitCode}`)
+  if (typeof output.branch === 'string') {
+    const left = typeof output.left === 'string' ? output.left : ''
+    const op = typeof output.operator === 'string' ? output.operator : ''
+    const right = typeof output.right === 'string' ? output.right : ''
+    return `branch: ${output.branch} (${left} ${op} ${right})`.trim()
   }
+  const parts: string[] = []
   if (typeof output.stdout === 'string' && output.stdout.length > 0) {
     parts.push(output.stdout.trimEnd())
   }
   if (typeof output.stderr === 'string' && output.stderr.length > 0) {
     parts.push(`[stderr]\n${output.stderr.trimEnd()}`)
+  }
+  if (parts.length === 0 && typeof output.exitCode === 'number') {
+    parts.push(`${t('workflows.runs.exitCode')}: ${output.exitCode}`)
+  } else if (typeof output.exitCode === 'number' && output.exitCode !== 0) {
+    parts.push(`${t('workflows.runs.exitCode')}: ${output.exitCode}`)
   }
   if (parts.length > 0) {
     return parts.join('\n')
@@ -158,7 +168,7 @@ function toggleNodeExpand(nodeId: string): void {
  * @return 可展开返回 true
  */
 function hasStepDetails(nodeRun: WorkflowNodeRun): boolean {
-  return Boolean(nodeRun.taskId || nodeRun.error || nodeRun.output)
+  return Boolean(nodeRun.error || nodeRun.output)
 }
 
 /**
@@ -446,8 +456,69 @@ watch(
   },
 )
 
-onMounted(() => {
+const statusOptions = computed(() => [
+  { value: '', label: t('executions.allStatuses') },
+  { value: 'RUNNING', label: 'RUNNING' },
+  { value: 'SUCCEEDED', label: 'SUCCEEDED' },
+  { value: 'FAILED', label: 'FAILED' },
+  { value: 'CANCELLED', label: 'CANCELLED' },
+])
+
+const selectedStatusLabel = computed(
+  () =>
+    statusOptions.value.find((option) => option.value === statusFilter.value)?.label ??
+    t('executions.allStatuses'),
+)
+
+/**
+ * 选择状态筛选条件并刷新运行记录列表。
+ *
+ * @param value 目标状态值，空字符串表示全部状态
+ * @return 无返回值
+ */
+function selectStatusFilter(value: string): void {
+  statusFilter.value = value
+  statusMenuOpen.value = false
   void loadRuns()
+}
+
+/**
+ * 点击筛选器外部区域时关闭状态下拉菜单。
+ *
+ * @param event 鼠标点击事件
+ * @return 无返回值
+ */
+function handleDocumentClick(event: MouseEvent): void {
+  if (!statusMenuOpen.value) {
+    return
+  }
+  const target = event.target as Node | null
+  if (statusFilterRef.value && target && !statusFilterRef.value.contains(target)) {
+    statusMenuOpen.value = false
+  }
+}
+
+/**
+ * 按下 Esc 键时关闭状态下拉菜单。
+ *
+ * @param event 键盘事件
+ * @return 无返回值
+ */
+function handleDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && statusMenuOpen.value) {
+    statusMenuOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleDocumentClick)
+  document.addEventListener('keydown', handleDocumentKeydown)
+  void loadRuns()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick)
+  document.removeEventListener('keydown', handleDocumentKeydown)
 })
 </script>
 
@@ -457,18 +528,52 @@ onMounted(() => {
       <header class="sidebar-head">
         <h2 class="sidebar-title">{{ t('workflows.runs.title') }}</h2>
         <div class="sidebar-controls">
-          <select
-            v-model="statusFilter"
-            class="status-filter-select"
-            :disabled="loadingList"
-            @change="loadRuns()"
-          >
-            <option value="">{{ t('executions.allStatuses') }}</option>
-            <option value="RUNNING">RUNNING</option>
-            <option value="SUCCEEDED">SUCCEEDED</option>
-            <option value="FAILED">FAILED</option>
-            <option value="CANCELLED">CANCELLED</option>
-          </select>
+          <div ref="statusFilterRef" class="status-filter">
+            <button
+              type="button"
+              class="status-filter-btn"
+              :class="{ 'is-open': statusMenuOpen }"
+              :disabled="loadingList"
+              aria-haspopup="listbox"
+              :aria-expanded="statusMenuOpen"
+              @click="statusMenuOpen = !statusMenuOpen"
+            >
+              <span v-if="statusFilter" class="status-dot" :class="statusClass(statusFilter)" />
+              <span class="status-filter-label">{{ selectedStatusLabel }}</span>
+              <svg
+                class="status-filter-caret"
+                :class="{ 'is-open': statusMenuOpen }"
+                viewBox="0 0 12 12"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 4.5L6 7.5L9 4.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+
+            <ul v-if="statusMenuOpen" class="status-filter-menu" role="listbox">
+              <li v-for="option in statusOptions" :key="option.value || 'all'">
+                <button
+                  type="button"
+                  class="status-filter-option"
+                  :class="{ 'is-active': option.value === statusFilter }"
+                  role="option"
+                  :aria-selected="option.value === statusFilter"
+                  @click="selectStatusFilter(option.value)"
+                >
+                  <span v-if="option.value" class="status-dot" :class="statusClass(option.value)" />
+                  <span>{{ option.label }}</span>
+                  <span v-if="option.value === statusFilter" class="status-filter-check">✓</span>
+                </button>
+              </li>
+            </ul>
+          </div>
           <button type="button" class="refresh-btn" :disabled="loadingList" @click="loadRuns()">
             {{ t('workflows.runs.refresh') }}
           </button>
@@ -580,7 +685,10 @@ onMounted(() => {
               v-for="nodeRun in runDetail.nodes"
               :key="nodeRun.nodeId"
               class="step-row"
-              :class="{ 'is-skipped': nodeRun.status.toUpperCase() === 'SKIPPED' }"
+              :class="[
+                statusClass(nodeRun.status),
+                { 'is-skipped': nodeRun.status.toUpperCase() === 'SKIPPED' },
+              ]"
             >
               <button
                 type="button"
@@ -591,16 +699,13 @@ onMounted(() => {
                 <span class="step-left">
                   <span class="step-chevron mono">
                     {{
-                      !hasStepDetails(nodeRun) ? '·' : expandedNodes.has(nodeRun.nodeId) ? '▾' : '▸'
+                      !hasStepDetails(nodeRun) ? '' : expandedNodes.has(nodeRun.nodeId) ? '▾' : '▸'
                     }}
                   </span>
-                  <span class="status-dot" :class="statusClass(nodeRun.status)" />
-                  <span class="step-name mono">{{ nodeRun.nodeId }}</span>
-                  <span class="step-type mono">{{ nodeRun.nodeType }}</span>
+                  <span class="step-name">{{ nodeRun.nodeLabel || nodeRun.nodeId }}</span>
                 </span>
 
                 <span class="step-right">
-                  <span class="step-status mono">{{ nodeRun.status }}</span>
                   <span class="step-duration mono tabular">
                     {{ formatDuration(nodeRun.startedAt, nodeRun.finishedAt) }}
                   </span>
@@ -611,10 +716,6 @@ onMounted(() => {
                 v-if="hasStepDetails(nodeRun) && expandedNodes.has(nodeRun.nodeId)"
                 class="step-body"
               >
-                <div v-if="nodeRun.taskId" class="step-meta mono">
-                  {{ t('workflows.runs.taskId') }}: {{ nodeRun.taskId }}
-                </div>
-
                 <p v-if="nodeRun.error" class="step-error mono">
                   {{ nodeRun.error }}
                 </p>
@@ -884,19 +985,51 @@ onMounted(() => {
 
 .step-trigger {
   width: 100%;
-  padding: 12px 16px;
+  padding: 10px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background-color: #ffffff;
+  background: transparent;
   border: none;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.step-row {
+  border-left: 3px solid transparent;
+  transition: background-color 0.15s ease;
+}
+
+.step-row.is-ok {
+  background-color: #f0fdf4;
+  border-left-color: #16a34a;
+}
+
+.step-row.is-err {
+  background-color: #fef2f2;
+  border-left-color: #dc2626;
+}
+
+.step-row.is-run {
+  background-color: #eff6ff;
+  border-left-color: #2563eb;
+}
+
+.step-row.is-skip,
+.step-row.is-off {
+  background-color: #f9fafb;
+  border-left-color: #d1d5db;
+}
+
+.step-row.is-skip .step-name,
+.step-row.is-off .step-name {
+  color: #6b7280;
 }
 
 .step-trigger:hover:not(:disabled) {
-  background-color: #fafafa;
+  background-color: rgba(0, 0, 0, 0.03);
 }
 
 .step-trigger:disabled {
@@ -966,12 +1099,11 @@ onMounted(() => {
 
 .step-log {
   margin: 0;
-  padding: 12px 14px;
+  padding: 10px 12px;
   font-size: 12px;
-  line-height: 1.55;
-  color: #111827;
-  background-color: #fafafa;
-  border: 1px solid #e5e7eb;
+  line-height: 1.5;
+  color: #f9fafb;
+  background-color: #111827;
   border-radius: 6px;
   overflow-x: auto;
   white-space: pre-wrap;
@@ -1042,14 +1174,113 @@ onMounted(() => {
   gap: 6px;
 }
 
-.status-filter-select {
-  height: 28px;
-  padding: 0 6px;
-  font-size: 11px;
-  color: #374151;
+.status-filter {
+  position: relative;
+}
+
+.status-filter-btn {
+  height: 26px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: #4b5563;
   background-color: #ffffff;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.status-filter-btn:hover:not(:disabled) {
+  color: #111827;
+  border-color: #d1d5db;
+}
+
+.status-filter-btn.is-open {
+  color: #111827;
+  border-color: #2563eb;
+}
+
+.status-filter-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.status-filter-label {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+
+.status-filter-caret {
+  width: 12px;
+  height: 12px;
+  color: #6b7280;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.status-filter-caret.is-open {
+  transform: rotate(180deg);
+}
+
+.status-filter-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 148px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow:
+    0 10px 25px -5px rgba(17, 24, 39, 0.12),
+    0 4px 10px -2px rgba(17, 24, 39, 0.06);
+  z-index: 30;
+}
+
+.status-filter-option {
+  width: 100%;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #374151;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.status-filter-option:hover {
+  background-color: #f3f4f6;
+  color: #111827;
+}
+
+.status-filter-option.is-active {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
+.status-filter-check {
+  margin-left: auto;
+  font-size: 11px;
+  color: #2563eb;
 }
 
 @media (max-width: 900px) {
