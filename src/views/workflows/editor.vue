@@ -55,6 +55,10 @@ const editingNode = computed(
   () => nodes.value.find((item) => item.id === editingNodeId.value) ?? null,
 )
 
+const nodeLabelsById = computed<Record<string, string>>(() =>
+  Object.fromEntries(nodes.value.map((item) => [item.id, item.label])),
+)
+
 const hasManualTrigger = computed(() =>
   nodes.value.some((item) => item.type === 'trigger.manual' && !item.disabled),
 )
@@ -553,6 +557,7 @@ onBeforeUnmount(() => {
         :workflow-id="workflowId"
         :focus-run-id="latestRunId"
         :live-event="latestRunEvent"
+        :node-labels="nodeLabelsById"
       />
     </main>
 

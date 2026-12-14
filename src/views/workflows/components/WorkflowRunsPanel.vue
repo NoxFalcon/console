@@ -16,11 +16,13 @@ interface Props {
   workflowId: string
   focusRunId?: string
   liveEvent?: WorkflowRunEvent | null
+  nodeLabels?: Record<string, string>
 }
 
 const props = withDefaults(defineProps<Props>(), {
   focusRunId: '',
   liveEvent: null,
+  nodeLabels: () => ({}),
 })
 
 const { t, locale } = useI18n()
@@ -115,6 +117,16 @@ function formatDuration(startedAt: number | null, finishedAt: number | null): st
   const mins = Math.floor(seconds / 60)
   const rem = seconds % 60
   return `${mins}m ${rem}s`
+}
+
+/**
+ * 解析节点运行记录的显示名称（优先使用后端返回的 nodeLabel，回退画布节点映射）。
+ *
+ * @param nodeRun 节点运行记录
+ * @return 可读节点名称
+ */
+function resolveNodeLabel(nodeRun: WorkflowNodeRun): string {
+  return nodeRun.nodeLabel || props.nodeLabels[nodeRun.nodeId] || nodeRun.nodeId
 }
 
 /**
@@ -427,6 +439,8 @@ function applyLiveEvent(event: WorkflowRunEvent): void {
     const existingIndex = runDetail.value.nodes.findIndex((item) => item.nodeId === event.nodeId)
     const updatedNode: WorkflowNodeRun = {
       nodeId: event.nodeId,
+      nodeLabel:
+        runDetail.value.nodes[existingIndex]?.nodeLabel ?? props.nodeLabels[event.nodeId] ?? null,
       nodeType: event.nodeType ?? runDetail.value.nodes[existingIndex]?.nodeType ?? '',
       taskId:
         event.taskId !== undefined
@@ -731,7 +745,7 @@ onBeforeUnmount(() => {
                       !hasStepDetails(nodeRun) ? '' : expandedNodes.has(nodeRun.nodeId) ? '▾' : '▸'
                     }}
                   </span>
-                  <span class="step-name">{{ nodeRun.nodeLabel || nodeRun.nodeId }}</span>
+                  <span class="step-name">{{ resolveNodeLabel(nodeRun) }}</span>
                 </span>
 
                 <span class="step-right">
