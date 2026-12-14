@@ -325,10 +325,6 @@ async function handleTriggerRun(): Promise<void> {
       seededStatuses[node.nodeId] = node.status
     }
     liveNodeStatuses.value = seededStatuses
-    statusNotice.value = t('workflows.triggeredNotice', {
-      runId: run.runId,
-      status: run.status,
-    })
     activeTab.value = 'runs'
   } catch (error) {
     if (error instanceof ApiError || error instanceof Error) {
@@ -363,14 +359,6 @@ function handleWorkflowEvent(event: WorkflowRunEvent): void {
       ...liveNodeStatuses.value,
       [event.nodeId]: event.status,
     }
-    return
-  }
-
-  if (event.type === 'RUN_COMPLETED' && event.runId === latestRunId.value) {
-    statusNotice.value = t('workflows.triggeredNotice', {
-      runId: event.runId,
-      status: event.status,
-    })
   }
 }
 
