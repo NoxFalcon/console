@@ -198,6 +198,8 @@ export default {
       lastSeenAt: 'Last Heartbeat',
       id: 'Public Key ID',
       registeredAt: 'Registered At',
+      copy: 'Copy',
+      copied: 'Copied',
     },
     heartbeat: {
       withinMinute: 'Within 1 minute',

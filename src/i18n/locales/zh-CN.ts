@@ -198,6 +198,8 @@ export default {
       lastSeenAt: '最近心跳',
       id: '公钥标识',
       registeredAt: '注册时间',
+      copy: '复制',
+      copied: '已复制',
     },
     heartbeat: {
       withinMinute: '1 分钟内',

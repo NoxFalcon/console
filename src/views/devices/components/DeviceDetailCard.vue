@@ -14,7 +14,9 @@ withDefaults(defineProps<Props>(), {
 
 const { t, locale } = useI18n()
 const nowSec = ref(Math.floor(Date.now() / 1000))
+const copiedKey = ref(false)
 let tickTimer: number | undefined
+let copyTimer: number | undefined
 
 onMounted(() => {
   tickTimer = window.setInterval(() => {
@@ -26,7 +28,31 @@ onBeforeUnmount(() => {
   if (tickTimer !== undefined) {
     window.clearInterval(tickTimer)
   }
+  if (copyTimer !== undefined) {
+    window.clearTimeout(copyTimer)
+  }
 })
+
+/**
+ * 复制设备公钥标识到剪贴板并展示短暂成功反馈。
+ *
+ * @param value 设备公钥字符串
+ * @return 无返回值
+ */
+async function handleCopyKey(value: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value)
+    copiedKey.value = true
+    if (copyTimer !== undefined) {
+      window.clearTimeout(copyTimer)
+    }
+    copyTimer = window.setTimeout(() => {
+      copiedKey.value = false
+    }, 2000)
+  } catch {
+    copiedKey.value = false
+  }
+}
 
 /**
  * 组合展示操作系统与 CPU 架构，缺失时返回占位符。
@@ -133,7 +159,12 @@ function formatFuzzyHeartbeat(timestampSec: number): string {
       </div>
       <div class="detail-item is-full">
         <dt class="detail-label">{{ t('devices.detail.id') }}</dt>
-        <dd class="detail-value mono detail-key">{{ device.id }}</dd>
+        <dd class="detail-value detail-key-row">
+          <span class="mono detail-key">{{ device.id }}</span>
+          <button type="button" class="copy-btn" @click="handleCopyKey(device.id)">
+            {{ copiedKey ? t('devices.detail.copied') : t('devices.detail.copy') }}
+          </button>
+        </dd>
       </div>
     </dl>
   </section>
@@ -207,10 +238,38 @@ function formatFuzzyHeartbeat(timestampSec: number): string {
   background-color: #9ca3af;
 }
 
+.detail-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .detail-key {
   font-size: 12px;
   word-break: break-all;
   color: #374151;
+}
+
+.copy-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.copy-btn:hover {
+  background-color: #f9fafb;
+  border-color: #9ca3af;
 }
 
 @media (max-width: 720px) {
