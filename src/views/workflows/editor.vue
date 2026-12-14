@@ -112,9 +112,14 @@ function handleAddNode(payload: {
     'trigger.manual': t('workflows.editor.nodeTypes.manualTrigger'),
     'trigger.schedule': t('workflows.editor.nodeTypes.scheduleTrigger'),
     'device.shell': `${t('workflows.editor.nodeTypes.deviceShell')} ${index}`,
+    'logic.if': t('workflows.editor.nodeTypes.logicIf'),
   }
   const config: Record<string, unknown> =
-    payload.type === 'trigger.schedule' ? { cron: '0 */5 * * * *' } : {}
+    payload.type === 'trigger.schedule'
+      ? { cron: '0 */5 * * * *' }
+      : payload.type === 'logic.if'
+        ? { left: '{{ $input.exitCode }}', operator: 'equals', right: '0' }
+        : {}
 
   const newNode: WorkflowNode = {
     id,
@@ -162,14 +167,22 @@ function handleMoveNode(payload: { id: string; x: number; y: number }): void {
  * @param payload 源节点与目标节点 ID
  * @return 无返回值
  */
-function handleConnect(payload: { source: string; target: string }): void {
+function handleConnect(payload: {
+  source: string
+  target: string
+  sourceHandle?: string | null
+}): void {
   const targetNode = nodes.value.find((item) => item.id === payload.target)
   if (!targetNode || targetNode.type.startsWith('trigger.')) {
     return
   }
 
+  const sourceHandle = payload.sourceHandle || 'default'
   const exists = edges.value.some(
-    (edge) => edge.source === payload.source && edge.target === payload.target,
+    (edge) =>
+      edge.source === payload.source &&
+      edge.target === payload.target &&
+      (edge.sourceHandle || 'default') === sourceHandle,
   )
   if (exists) {
     return
@@ -178,10 +191,10 @@ function handleConnect(payload: { source: string; target: string }): void {
   edges.value = [
     ...edges.value,
     {
-      id: `edge-${payload.source}-${payload.target}`,
+      id: `edge-${payload.source}-${sourceHandle}-${payload.target}`,
       source: payload.source,
       target: payload.target,
-      sourceHandle: 'default',
+      sourceHandle,
       targetHandle: 'default',
     },
   ]

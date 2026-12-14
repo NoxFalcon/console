@@ -136,6 +136,21 @@ function handleTimezoneChange(timezone: string): void {
  * @param key 配置键名
  * @return 字符串值
  */
+function handleStringConfigChange(key: string, value: string): void {
+  emit('update', {
+    ...props.node,
+    config: {
+      ...props.node.config,
+      [key]: value,
+    },
+  })
+}
+
+function handleSelectConfigChange(key: string, event: Event): void {
+  const value = (event.target as HTMLSelectElement).value
+  handleStringConfigChange(key, value)
+}
+
 function readStringConfig(key: string): string {
   const value = props.node.config?.[key]
   return typeof value === 'string' ? value : ''
@@ -213,6 +228,46 @@ function readTimeoutText(): string {
             :placeholder="t('workflows.editor.inspector.timeoutPlaceholder')"
             mono
             @update:model-value="handleTimeoutChange"
+          />
+        </template>
+
+        <template v-else-if="node.type === 'logic.if'">
+          <TextField
+            id="inspector-if-left"
+            :model-value="readStringConfig('left') || '{{ $input.exitCode }}'"
+            :label="t('workflows.editor.inspector.ifLeft')"
+            placeholder="{{ $input.exitCode }}"
+            mono
+            @update:model-value="handleStringConfigChange('left', $event)"
+          />
+
+          <div class="field">
+            <label for="inspector-if-operator" class="field-label">
+              {{ t('workflows.editor.inspector.ifOperator') }}
+            </label>
+            <select
+              id="inspector-if-operator"
+              class="field-select mono"
+              :value="readStringConfig('operator') || 'equals'"
+              @change="handleSelectConfigChange('operator', $event)"
+            >
+              <option value="equals">equals</option>
+              <option value="not_equals">not_equals</option>
+              <option value="contains">contains</option>
+              <option value="not_contains">not_contains</option>
+              <option value="regex">regex</option>
+              <option value="gt">gt</option>
+              <option value="lt">lt</option>
+            </select>
+          </div>
+
+          <TextField
+            id="inspector-if-right"
+            :model-value="readStringConfig('right')"
+            :label="t('workflows.editor.inspector.ifRight')"
+            placeholder="0"
+            mono
+            @update:model-value="handleStringConfigChange('right', $event)"
           />
         </template>
 

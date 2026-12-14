@@ -24,7 +24,8 @@ import type {
   WorkflowNodeTypeDescriptor,
 } from '../../../api/workflow'
 
-export type WorkflowNodeTypeOption = 'trigger.manual' | 'trigger.schedule' | 'device.shell'
+export type WorkflowNodeTypeOption =
+  'trigger.manual' | 'trigger.schedule' | 'device.shell' | 'logic.if'
 
 interface Props {
   nodes: WorkflowNode[]
@@ -45,7 +46,7 @@ const emit = defineEmits<{
   'select-node': [id: string]
   'open-node': [id: string]
   'move-node': [payload: { id: string; x: number; y: number }]
-  connect: [payload: { source: string; target: string }]
+  connect: [payload: { source: string; target: string; sourceHandle?: string | null }]
   'remove-edge': [id: string]
 }>()
 
@@ -95,6 +96,8 @@ const flowEdges = computed<Edge[]>(() =>
     target: edge.target,
     sourceHandle: edge.sourceHandle || 'default',
     targetHandle: edge.targetHandle || 'default',
+    label:
+      edge.sourceHandle === 'true' || edge.sourceHandle === 'false' ? edge.sourceHandle : undefined,
   })),
 )
 
@@ -115,6 +118,13 @@ function isTriggerNode(type: string): boolean {
  * @return 摘要预览文本
  */
 function getNodePreview(node: WorkflowNode): string {
+  if (node.type === 'logic.if') {
+    const left =
+      typeof node.config?.left === 'string' ? node.config.left.trim() : '{{ $input.exitCode }}'
+    const op = typeof node.config?.operator === 'string' ? node.config.operator.trim() : 'equals'
+    const right = typeof node.config?.right === 'string' ? node.config.right : '0'
+    return `${left || '{{ $input.exitCode }}'} ${op || 'equals'} ${right}`
+  }
   if (node.type === 'trigger.schedule') {
     const cron = node.config?.cron
     return typeof cron === 'string' && cron.trim() ? cron.trim() : '—'
@@ -214,6 +224,7 @@ function handleConnect(connection: Connection): void {
   emit('connect', {
     source: connection.source,
     target: connection.target,
+    sourceHandle: connection.sourceHandle ?? null,
   })
 }
 
@@ -369,7 +380,31 @@ function handleResetView(): void {
               </span>
             </div>
 
-            <Handle id="default" type="source" :position="Position.Right" class="nf-handle" />
+            <template v-if="data.type === 'logic.if'">
+              <Handle
+                id="true"
+                type="source"
+                :position="Position.Right"
+                class="nf-handle nf-handle-true"
+                :style="{ top: '34%' }"
+              />
+              <span class="handle-branch-tag is-true mono">T</span>
+              <Handle
+                id="false"
+                type="source"
+                :position="Position.Right"
+                class="nf-handle nf-handle-false"
+                :style="{ top: '68%' }"
+              />
+              <span class="handle-branch-tag is-false mono">F</span>
+            </template>
+            <Handle
+              v-else
+              id="default"
+              type="source"
+              :position="Position.Right"
+              class="nf-handle"
+            />
           </article>
         </template>
       </VueFlow>
@@ -640,6 +675,24 @@ function handleResetView(): void {
 .node-live-badge.is-run-skipped {
   background-color: #f3f4f6;
   color: #6b7280;
+}
+
+.handle-branch-tag {
+  position: absolute;
+  right: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.handle-branch-tag.is-true {
+  top: calc(34% - 7px);
+  color: #15803d;
+}
+
+.handle-branch-tag.is-false {
+  top: calc(68% - 7px);
+  color: #b91c1c;
 }
 
 :deep(.nf-handle) {

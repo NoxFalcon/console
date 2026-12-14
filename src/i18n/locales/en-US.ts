@@ -63,6 +63,7 @@ export default {
         manualTrigger: 'Manual Trigger',
         scheduleTrigger: 'Schedule Trigger',
         deviceShell: 'Shell Script',
+        logicIf: 'If Condition',
       },
       inspector: {
         title: 'Node Configuration',
@@ -80,6 +81,9 @@ export default {
         cronPlaceholder: 'e.g. 0 */5 * * * *',
         timezone: 'Timezone (Optional)',
         timezonePlaceholder: 'e.g. Asia/Shanghai',
+        ifLeft: 'Left Value / Expression',
+        ifOperator: 'Operator',
+        ifRight: 'Right Value / Pattern',
         deleteNode: 'Delete Node',
       },
     },

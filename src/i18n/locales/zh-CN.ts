@@ -63,6 +63,7 @@ export default {
         manualTrigger: '手动触发',
         scheduleTrigger: '定时触发',
         deviceShell: 'Shell 脚本',
+        logicIf: '条件分支 (If)',
       },
       inspector: {
         title: '节点配置',
@@ -80,6 +81,9 @@ export default {
         cronPlaceholder: '例如 0 */5 * * * *',
         timezone: '时区（可选）',
         timezonePlaceholder: '例如 Asia/Shanghai',
+        ifLeft: '左值 / 表达式',
+        ifOperator: '比较操作符',
+        ifRight: '右值 / 匹配目标',
         deleteNode: '删除节点',
       },
     },
