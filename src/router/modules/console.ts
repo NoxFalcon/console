@@ -3,6 +3,7 @@ import ConsoleLayout from '../../layouts/ConsoleLayout.vue'
 import DeviceDetailPage from '../../views/devices/detail.vue'
 import DevicesPage from '../../views/devices/index.vue'
 import HomePage from '../../views/home/index.vue'
+import PipelinesPage from '../../views/pipelines/index.vue'
 import SettingsPage from '../../views/settings/index.vue'
 
 export const consoleRoutes: RouteRecordRaw[] = [
@@ -16,6 +17,12 @@ export const consoleRoutes: RouteRecordRaw[] = [
         name: 'home',
         component: HomePage,
         meta: { nav: 'overview' },
+      },
+      {
+        path: 'pipelines',
+        name: 'pipelines',
+        component: PipelinesPage,
+        meta: { nav: 'pipelines' },
       },
       {
         path: 'devices',

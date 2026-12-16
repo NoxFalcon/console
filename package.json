@@ -11,6 +11,13 @@
     "format:check": "prettier --check src/"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/legacy-modes": "^6.5.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
     "@vue-flow/core": "^1.48.2",
     "axios": "^1.22.0",
     "vue": "^3.5.46",
