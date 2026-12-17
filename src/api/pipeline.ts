@@ -13,6 +13,15 @@ export interface PipelineItem {
 }
 
 /**
+ * 创建或更新流水线的请求载荷。
+ */
+export interface SavePipelinePayload {
+  name: string
+  description: string
+  script: string
+}
+
+/**
  * 流水线 DSL 语法补全项。
  */
 export interface PipelineDslCompletion {
@@ -33,6 +42,51 @@ export async function listPipelines(): Promise<PipelineItem[]> {
   return request<PipelineItem[]>({
     url: '/api/v1/pipelines',
     method: 'GET',
+  })
+}
+
+/**
+ * 按流水线 ID 查询单条流水线详情。
+ *
+ * @param id 流水线唯一标识
+ * @return 流水线详情对象
+ */
+export async function getPipeline(id: string): Promise<PipelineItem> {
+  return request<PipelineItem>({
+    url: `/api/v1/pipelines/${encodeURIComponent(id)}`,
+    method: 'GET',
+  })
+}
+
+/**
+ * 创建新的流水线记录（后端同步执行 Groovy/DSL 校验）。
+ *
+ * @param payload 流水线保存请求体
+ * @return 新建后的流水线详情
+ */
+export async function createPipeline(payload: SavePipelinePayload): Promise<PipelineItem> {
+  return request<PipelineItem>({
+    url: '/api/v1/pipelines',
+    method: 'POST',
+    data: payload,
+  })
+}
+
+/**
+ * 按流水线 ID 更新名称、描述与脚本（后端同步执行 Groovy/DSL 校验）。
+ *
+ * @param id 流水线唯一标识
+ * @param payload 流水线保存请求体
+ * @return 更新后的流水线详情
+ */
+export async function updatePipeline(
+  id: string,
+  payload: SavePipelinePayload,
+): Promise<PipelineItem> {
+  return request<PipelineItem>({
+    url: `/api/v1/pipelines/${encodeURIComponent(id)}`,
+    method: 'PUT',
+    data: payload,
   })
 }
 

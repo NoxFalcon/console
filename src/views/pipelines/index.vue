@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { deletePipeline, listPipelines, type PipelineItem } from '../../api/pipeline'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const pipelines = ref<PipelineItem[]>([])
 const loading = ref(false)
@@ -20,8 +21,7 @@ const filteredPipelines = computed(() => {
   return pipelines.value.filter(
     (item) =>
       item.name.toLowerCase().includes(query) ||
-      item.description.toLowerCase().includes(query) ||
-      item.id.toLowerCase().includes(query),
+      item.description.toLowerCase().includes(query),
   )
 })
 
@@ -44,33 +44,6 @@ async function loadPipelines(): Promise<void> {
   } finally {
     loading.value = false
   }
-}
-
-/**
- * 将 Unix 秒级时间戳格式化为本地日期时间文本。
- *
- * @param timestampSec Unix 秒级时间戳
- * @return 本地化日期时间字符串
- */
-function formatTimestamp(timestampSec: number): string {
-  return new Intl.DateTimeFormat(locale.value, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(timestampSec * 1000))
-}
-
-/**
- * 截取流水线 ID 前 8 位用于紧凑展示。
- *
- * @param id 流水线完整 ID
- * @return 短 ID 文本
- */
-function shortId(id: string): string {
-  return id.length > 8 ? id.slice(0, 8) : id
 }
 
 /**
@@ -118,15 +91,15 @@ async function confirmRemove(id: string): Promise<void> {
     <header class="pipelines-header">
       <div class="header-left">
         <h1 class="pipelines-title">{{ t('pipelines.title') }}</h1>
-        <span class="pipelines-count tabular">
-          {{ t('pipelines.count', { count: pipelines.length }) }}
-        </span>
       </div>
 
       <div class="header-actions">
         <button type="button" class="refresh-btn" :disabled="loading" @click="loadPipelines">
           {{ t('pipelines.refresh') }}
         </button>
+        <RouterLink to="/pipelines/new" class="create-btn">
+          {{ t('pipelines.create') }}
+        </RouterLink>
       </div>
     </header>
 
@@ -136,15 +109,15 @@ async function confirmRemove(id: string): Promise<void> {
 
     <section class="list-card">
       <div class="filter-bar">
+        <span class="filter-count tabular">
+          {{ t('pipelines.count', { count: filteredPipelines.length }) }}
+        </span>
         <input
           v-model="searchQuery"
           type="search"
           class="search-input"
           :placeholder="t('pipelines.searchPlaceholder')"
         />
-        <span class="filter-count tabular">
-          {{ t('pipelines.count', { count: filteredPipelines.length }) }}
-        </span>
       </div>
 
       <div v-if="loading && pipelines.length === 0" class="state-box">
@@ -162,68 +135,51 @@ async function confirmRemove(id: string): Promise<void> {
       <ul v-else class="actions-list">
         <li v-for="item in filteredPipelines" :key="item.id" class="actions-row">
           <div class="row-main">
-            <span class="row-icon" aria-hidden="true">
-              <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                <path
-                  d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"
-                />
-              </svg>
-            </span>
-
-            <div class="row-content">
-              <div class="row-title-line">
-                <span class="row-title">{{ item.name }}</span>
-                <span class="dsl-badge mono">{{ t('pipelines.dslBadge') }}</span>
-              </div>
-
-              <p class="row-description" :class="{ 'is-empty': !item.description }">
-                {{ item.description || t('pipelines.noDescription') }}
-              </p>
-
-              <div class="row-meta">
-                <span class="meta-id mono" :title="item.id">#{{ shortId(item.id) }}</span>
-                <span aria-hidden="true">·</span>
-                <span class="tabular">
-                  {{ t('pipelines.createdAt') }} {{ formatTimestamp(item.createdAt) }}
-                </span>
-              </div>
-            </div>
+            <RouterLink
+              :to="{ name: 'pipeline-detail', params: { id: item.id } }"
+              class="row-title"
+            >
+              {{ item.name }}
+            </RouterLink>
+            <p v-if="item.description" class="row-description">
+              {{ item.description }}
+            </p>
           </div>
 
-          <div class="row-aside">
-            <div class="row-updated tabular">
-              <span class="updated-label">{{ t('pipelines.updatedAt') }}</span>
-              <span class="updated-value">{{ formatTimestamp(item.updatedAt) }}</span>
-            </div>
-
-            <div class="row-actions">
-              <template v-if="pendingRemoveId === item.id">
-                <button
-                  type="button"
-                  class="link-btn is-danger"
-                  :disabled="removingId === item.id"
-                  @click="confirmRemove(item.id)"
-                >
-                  {{ t('pipelines.actions.confirmRemove') }}
-                </button>
-                <button
-                  type="button"
-                  class="link-btn"
-                  :disabled="removingId === item.id"
-                  @click="cancelRemove"
-                >
-                  {{ t('pipelines.actions.cancel') }}
-                </button>
-              </template>
+          <div class="row-actions">
+            <template v-if="pendingRemoveId === item.id">
               <button
-                v-else
                 type="button"
-                class="link-btn is-danger"
+                class="row-btn is-danger"
+                :disabled="removingId === item.id"
+                @click="confirmRemove(item.id)"
+              >
+                {{ t('pipelines.actions.confirmRemove') }}
+              </button>
+              <button
+                type="button"
+                class="row-btn"
+                :disabled="removingId === item.id"
+                @click="cancelRemove"
+              >
+                {{ t('pipelines.actions.cancel') }}
+              </button>
+            </template>
+            <template v-else>
+              <RouterLink
+                :to="{ name: 'pipeline-detail', params: { id: item.id } }"
+                class="row-btn"
+              >
+                {{ t('pipelines.actions.edit') }}
+              </RouterLink>
+              <button
+                type="button"
+                class="row-btn is-danger"
                 @click="requestRemove(item.id)"
               >
                 {{ t('pipelines.actions.remove') }}
               </button>
-            </div>
+            </template>
           </div>
         </li>
       </ul>
@@ -258,11 +214,6 @@ async function confirmRemove(id: string): Promise<void> {
   color: #111827;
 }
 
-.pipelines-count {
-  font-size: 13px;
-  color: #6b7280;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
@@ -292,6 +243,26 @@ async function confirmRemove(id: string): Promise<void> {
 .refresh-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.create-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #ffffff;
+  background-color: #2563eb;
+  border: 1px solid #2563eb;
+  border-radius: 6px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.create-btn:hover {
+  background-color: #1d4ed8;
 }
 
 .page-error {
@@ -324,10 +295,15 @@ async function confirmRemove(id: string): Promise<void> {
   flex-wrap: wrap;
 }
 
+.filter-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+}
+
 .search-input {
-  min-width: 220px;
-  max-width: 320px;
-  flex: 1;
+  width: 260px;
+  max-width: 100%;
   height: 32px;
   padding: 0 10px;
   border: 1px solid #d1d5db;
@@ -340,11 +316,6 @@ async function confirmRemove(id: string): Promise<void> {
 
 .search-input:focus {
   border-color: #2563eb;
-}
-
-.filter-count {
-  font-size: 12px;
-  color: #6b7280;
 }
 
 .state-box {
@@ -379,132 +350,77 @@ async function confirmRemove(id: string): Promise<void> {
 
 .row-main {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
   flex: 1;
 }
 
-.row-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 2px;
-  color: #6b7280;
-  flex-shrink: 0;
-}
-
-.row-content {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.row-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .row-title {
+  width: fit-content;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: #111827;
+  text-decoration: none;
   word-break: break-word;
 }
 
-.dsl-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 8px;
-  border: 1px solid #e5e7eb;
-  border-radius: 9999px;
-  background-color: #fafafa;
-  font-size: 11px;
-  font-weight: 500;
-  color: #4b5563;
+.row-title:hover {
+  color: #2563eb;
 }
 
 .row-description {
   margin: 0;
-  font-size: 13px;
-  color: #4b5563;
+  font-size: 12.5px;
+  color: #6b7280;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.row-description.is-empty {
-  color: #9ca3af;
-}
-
-.row-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #6b7280;
-  flex-wrap: wrap;
-}
-
-.meta-id {
-  color: #4b5563;
-}
-
-.row-aside {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  flex-shrink: 0;
-}
-
-.row-updated {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.updated-value {
-  color: #374151;
-}
-
 .row-actions {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
-.link-btn {
-  padding: 0;
+.row-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
-  color: #2563eb;
-  background: transparent;
-  border: none;
+  color: #374151;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    color 120ms ease-out;
 }
 
-.link-btn:hover:not(:disabled) {
-  text-decoration: underline;
+.row-btn:hover:not(:disabled) {
+  background-color: #f3f4f6;
+  color: #111827;
 }
 
-.link-btn.is-danger {
+.row-btn.is-danger {
   color: #dc2626;
 }
 
-.link-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.row-btn.is-danger:hover:not(:disabled) {
+  background-color: #fef2f2;
+  border-color: #fecaca;
 }
 
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+.row-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tabular {
@@ -515,15 +431,12 @@ async function confirmRemove(id: string): Promise<void> {
   .actions-row {
     flex-direction: column;
     align-items: flex-start;
+    gap: 10px;
   }
 
-  .row-aside {
+  .row-actions {
     width: 100%;
-    justify-content: space-between;
-  }
-
-  .row-updated {
-    align-items: flex-start;
+    justify-content: flex-end;
   }
 }
 </style>

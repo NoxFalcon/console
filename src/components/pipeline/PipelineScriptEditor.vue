@@ -98,6 +98,7 @@ function buildTheme(minHeight: string) {
       fontSize: '13px',
       backgroundColor: '#ffffff',
       color: '#111827',
+      borderRadius: '8px',
     },
     '.cm-scroller': {
       fontFamily:
@@ -105,10 +106,19 @@ function buildTheme(minHeight: string) {
       lineHeight: '1.6',
       minHeight,
     },
+    '.cm-content': {
+      padding: '10px 0',
+    },
+    '.cm-line': {
+      padding: '0 12px',
+    },
     '.cm-gutters': {
       backgroundColor: '#fafafa',
       color: '#9ca3af',
       borderRight: '1px solid #e5e7eb',
+      borderTopLeftRadius: '8px',
+      borderBottomLeftRadius: '8px',
+      paddingRight: '4px',
     },
     '.cm-activeLineGutter': {
       backgroundColor: '#f3f4f6',
@@ -117,8 +127,74 @@ function buildTheme(minHeight: string) {
     '.cm-activeLine': {
       backgroundColor: '#f9fafb',
     },
+    '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
+      backgroundColor: 'rgba(37, 99, 235, 0.14)',
+    },
+    '.cm-matchingBracket': {
+      backgroundColor: 'rgba(37, 99, 235, 0.12)',
+      outline: '1px solid rgba(37, 99, 235, 0.35)',
+      borderRadius: '2px',
+    },
     '&.cm-focused': {
       outline: 'none',
+    },
+    '.cm-tooltip': {
+      border: '1px solid #e5e7eb',
+      borderRadius: '8px',
+      backgroundColor: '#ffffff',
+      boxShadow: '0 8px 24px rgba(17, 24, 39, 0.08), 0 2px 6px rgba(17, 24, 39, 0.04)',
+      overflow: 'visible',
+    },
+    '.cm-tooltip-autocomplete > ul': {
+      fontFamily:
+        "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
+      fontSize: '12.5px',
+      padding: '4px',
+      maxHeight: '220px',
+      borderRadius: '8px',
+    },
+    '.cm-tooltip-autocomplete > ul > li': {
+      padding: '5px 10px',
+      borderRadius: '6px',
+      color: '#111827',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '6px',
+    },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+      backgroundColor: '#eff6ff',
+      color: '#1d4ed8',
+    },
+    '.cm-completionIcon': {
+      opacity: '0.75',
+      paddingRight: '4px',
+    },
+    '.cm-completionMatchedText': {
+      textDecoration: 'none',
+      fontWeight: '600',
+      color: '#2563eb',
+    },
+    '.cm-completionDetail': {
+      marginLeft: 'auto',
+      paddingLeft: '12px',
+      fontStyle: 'normal',
+      fontSize: '12px',
+      color: '#6b7280',
+    },
+    '.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail': {
+      color: '#3b82f6',
+    },
+    '.cm-completionInfo': {
+      padding: '8px 12px',
+      fontSize: '12px',
+      lineHeight: '1.5',
+      color: '#374151',
+      backgroundColor: '#ffffff',
+      border: '1px solid #e5e7eb',
+      borderRadius: '8px',
+      boxShadow: '0 8px 24px rgba(17, 24, 39, 0.08)',
+      marginLeft: '6px',
+      maxWidth: '300px',
     },
   })
 }
@@ -203,13 +279,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .script-editor-shell {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
-  overflow: hidden;
   background-color: #ffffff;
+  transition:
+    border-color 120ms ease-out,
+    box-shadow 120ms ease-out;
 }
 
 .script-editor-shell:focus-within {
   border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 </style>
