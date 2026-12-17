@@ -28,7 +28,7 @@ async function resolveAuthNavigation(to: RouteLocationNormalized) {
 }
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     ...authRoutes,
     ...consoleRoutes,
