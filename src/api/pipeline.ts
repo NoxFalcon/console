@@ -152,6 +152,19 @@ export async function triggerPipelineRun(id: string): Promise<PipelineRunItem> {
 }
 
 /**
+ * 取消排队中或运行中的流水线运行。
+ *
+ * @param runId 运行唯一标识
+ * @return 取消后的运行记录快照
+ */
+export async function cancelPipelineRun(runId: string): Promise<PipelineRunItem> {
+  return request<PipelineRunItem>({
+    url: `/api/v1/pipelines/runs/${encodeURIComponent(runId)}/cancel`,
+    method: 'POST',
+  })
+}
+
+/**
  * 查询指定流水线的运行记录列表。
  *
  * @param id 流水线唯一标识

@@ -66,6 +66,8 @@ export default {
         historyTitle: '构建历史',
         backToList: '返回构建列表',
         buildLabel: '构建 #{num}',
+        cancelRun: '取消运行',
+        cancellingRun: '取消中...',
         agentLabel: '执行节点',
         queuedAtLabel: '入队时间',
         durationLabel: '耗时',

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
+  cancelPipelineRun,
   createPipeline,
   getPipeline,
   listPipelineCompletions,
@@ -41,6 +42,7 @@ const script = ref('')
 const triggers = ref<string[]>([])
 const runs = ref<PipelineRunItem[]>([])
 const selectedRunId = ref<string | null>(null)
+const cancellingRunId = ref<string | null>(null)
 const completions = ref<PipelineDslCompletion[]>([])
 let savedTimer: number | undefined
 let runsPollTimer: number | undefined
@@ -220,6 +222,28 @@ async function handleManualRun(): Promise<void> {
     activeSection.value = 'runs'
   } finally {
     triggering.value = false
+  }
+}
+
+/**
+ * 取消指定运行中的或排队中的流水线构建，并刷新运行列表。
+ *
+ * @param runId 运行唯一标识
+ * @return 异步取消完成 Promise
+ */
+async function handleCancelRun(runId: string): Promise<void> {
+  if (cancellingRunId.value) {
+    return
+  }
+  cancellingRunId.value = runId
+  runsError.value = ''
+  try {
+    await cancelPipelineRun(runId)
+    await loadRuns()
+  } catch (err) {
+    runsError.value = err instanceof ApiError || err instanceof Error ? err.message : String(err)
+  } finally {
+    cancellingRunId.value = null
   }
 }
 
@@ -472,6 +496,8 @@ async function handleSave(): Promise<void> {
             v-model:selected-run-id="selectedRunId"
             :runs="runs"
             :loading="runsLoading"
+            :cancelling-run-id="cancellingRunId"
+            @cancel-run="handleCancelRun"
           />
         </template>
       </section>

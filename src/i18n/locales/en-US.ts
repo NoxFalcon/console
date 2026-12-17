@@ -66,6 +66,8 @@ export default {
         historyTitle: 'Build History',
         backToList: 'Back to builds',
         buildLabel: 'Build #{num}',
+        cancelRun: 'Cancel run',
+        cancellingRun: 'Cancelling...',
         agentLabel: 'Agent',
         queuedAtLabel: 'Queued',
         durationLabel: 'Duration',

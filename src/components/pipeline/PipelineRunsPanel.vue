@@ -11,15 +11,18 @@ interface Props {
   runs: PipelineRunItem[]
   loading?: boolean
   selectedRunId?: string | null
+  cancellingRunId?: string | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
   loading: false,
   selectedRunId: null,
+  cancellingRunId: null,
 })
 
 const emit = defineEmits<{
   'update:selectedRunId': [runId: string | null]
+  'cancel-run': [runId: string]
 }>()
 
 const { t, te, locale } = useI18n()
@@ -247,6 +250,17 @@ function formatStepDuration(startedAt: number, finishedAt: number | null): strin
 function hasConsoleOutput(task: PipelineTaskRunItem): boolean {
   return Boolean(task.stdout || task.stderr || task.errorMessage)
 }
+
+/**
+ * 判断运行是否处于可取消状态（排队中或运行中）。
+ *
+ * @param status 运行状态枚举名
+ * @return 可取消返回 `true`
+ */
+function canCancelRun(status: string): boolean {
+  const upper = status.toUpperCase()
+  return upper === 'QUEUED' || upper === 'RUNNING'
+}
 </script>
 
 <template>
@@ -333,6 +347,20 @@ function hasConsoleOutput(task: PipelineTaskRunItem): boolean {
             </span>
             <span class="summary-run-id mono">#{{ activeRun.runId.slice(0, 8) }}</span>
           </div>
+
+          <button
+            v-if="canCancelRun(activeRun.status)"
+            type="button"
+            class="cancel-run-btn"
+            :disabled="cancellingRunId === activeRun.runId"
+            @click="emit('cancel-run', activeRun.runId)"
+          >
+            {{
+              cancellingRunId === activeRun.runId
+                ? t('pipelines.detail.runsPanel.cancellingRun')
+                : t('pipelines.detail.runsPanel.cancelRun')
+            }}
+          </button>
         </div>
 
         <dl class="summary-meta-grid">
@@ -673,6 +701,28 @@ function hasConsoleOutput(task: PipelineTaskRunItem): boolean {
 .summary-run-id {
   font-size: 12px;
   color: #6b7280;
+}
+
+.cancel-run-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #b91c1c;
+  background-color: #ffffff;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.cancel-run-btn:hover:not(:disabled) {
+  background-color: #fef2f2;
+}
+
+.cancel-run-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .summary-meta-grid {
