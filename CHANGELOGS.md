@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **流水线编辑与运行详情**：
   - 新增流水线列表页与基于 CodeMirror 6 的 Groovy DSL 编辑器（语法高亮、自动补全、内联校验错误提示与保存按钮状态反馈）。
   - 概览页只读展示名称、描述与触发方式（`手动触发` / `定时触发 (cron)`）。
-  - 接入 Jenkins 风格「全宽构建列表 ↔ 全宽构建详情」运行面板（[PipelineRunsPanel.vue](src/components/pipeline/PipelineRunsPanel.vue)），支持上下一次构建切换、1:1 比例阶段视图（`PipelineStageGraph`）、可折叠步骤与深色终端控制台输出（`stdout` / `stderr` / `exitCode`）、运行中自动展开实时日志轮询以及「取消运行」。
+  - 接入「全宽构建列表 ↔ 全宽构建详情」运行面板（[PipelineRunsPanel.vue](src/components/pipeline/PipelineRunsPanel.vue)），支持上下一次构建切换、1:1 比例阶段视图（`PipelineStageGraph`）、可折叠步骤与深色终端控制台输出（`stdout` / `stderr` / `exitCode`）、运行中自动展开实时日志轮询以及「取消运行」。
 - **全局概览与设备管理**：
   - 概览页接入在线设备、流水线总数、近期成功与失败/运行中 KPI 卡片、失败告警横幅与全局最近运行动态（支持全部 / 仅失败 / 运行中筛选，点击直达对应构建详情）。
   - 丰富设备列表搜索筛选，设备详情页支持内联重命名、公钥一键复制与最近设备任务卡片。
