@@ -10,6 +10,7 @@ export interface PipelineItem {
   script: string
   nameLocked?: boolean
   descriptionLocked?: boolean
+  triggers?: string[]
   createdAt: number
   updatedAt: number
 }

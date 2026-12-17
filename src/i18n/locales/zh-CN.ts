@@ -60,6 +60,12 @@ export default {
       descriptionHint: '简要说明该流水线的触发场景或执行目标。',
       lockedBadge: '脚本接管',
       lockedByScriptHint: '已由流水线脚本中的声明覆盖并锁定，如需在此修改请先移除脚本中的对应声明。',
+      triggersLabel: '触发方式',
+      triggersEmpty: '未配置触发器',
+      triggersHint: '由流水线脚本中的 triggers 块自动解析生成。',
+      triggerTypes: {
+        MANUAL: '手动触发',
+      },
       sectionTitle: '流水线',
       scriptPlaceholder: '在此编写 Groovy 流水线脚本...',
       nameRequired: '请输入流水线名称',

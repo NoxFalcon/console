@@ -35,6 +35,7 @@ const description = ref('')
 const script = ref('')
 const nameLocked = ref(false)
 const descriptionLocked = ref(false)
+const triggers = ref<string[]>([])
 const completions = ref<PipelineDslCompletion[]>([])
 let savedTimer: number | undefined
 
@@ -98,6 +99,7 @@ async function loadDetail(): Promise<void> {
     description.value = ''
     nameLocked.value = false
     descriptionLocked.value = false
+    triggers.value = []
     script.value = DEFAULT_PIPELINE_TEMPLATE
     return
   }
@@ -110,6 +112,7 @@ async function loadDetail(): Promise<void> {
     description.value = detail.description
     nameLocked.value = Boolean(detail.nameLocked)
     descriptionLocked.value = Boolean(detail.descriptionLocked)
+    triggers.value = detail.triggers ?? []
     script.value = detail.script
   } catch (err) {
     errorMessage.value = err instanceof ApiError || err instanceof Error ? err.message : String(err)
@@ -132,6 +135,18 @@ function showSavedNotice(): void {
     savedNotice.value = false
     savedTimer = undefined
   }, 2000)
+}
+
+/**
+ * 将后端返回的触发器标识映射为本地化展示名称。
+ *
+ * @param trigger 触发器标识
+ * @return 本地化显示文本
+ */
+function formatTriggerLabel(trigger: string): string {
+  const key = `pipelines.detail.triggerTypes.${trigger}`
+  const translated = t(key)
+  return translated === key ? trigger : translated
 }
 
 /**
@@ -170,6 +185,7 @@ async function handleSave(): Promise<void> {
       description.value = created.description
       nameLocked.value = Boolean(created.nameLocked)
       descriptionLocked.value = Boolean(created.descriptionLocked)
+      triggers.value = created.triggers ?? []
       await router.replace({ name: 'pipeline-detail', params: { id: created.id } })
       showSavedNotice()
     } else if (pipelineId.value) {
@@ -179,6 +195,7 @@ async function handleSave(): Promise<void> {
       description.value = updated.description
       nameLocked.value = Boolean(updated.nameLocked)
       descriptionLocked.value = Boolean(updated.descriptionLocked)
+      triggers.value = updated.triggers ?? []
       script.value = updated.script
       showSavedNotice()
     }
@@ -324,6 +341,19 @@ async function handleSave(): Promise<void> {
                 {{ descriptionLocked ? t('pipelines.detail.lockedByScriptHint') : t('pipelines.detail.descriptionHint') }}
               </span>
             </label>
+
+            <div class="field">
+              <span class="field-label">{{ t('pipelines.detail.triggersLabel') }}</span>
+              <div class="trigger-list">
+                <span v-if="triggers.length === 0" class="trigger-empty">
+                  {{ t('pipelines.detail.triggersEmpty') }}
+                </span>
+                <span v-for="trigger in triggers" v-else :key="trigger" class="trigger-pill">
+                  {{ formatTriggerLabel(trigger) }}
+                </span>
+              </div>
+              <span class="field-hint">{{ t('pipelines.detail.triggersHint') }}</span>
+            </div>
           </div>
         </template>
 
@@ -625,6 +655,32 @@ async function handleSave(): Promise<void> {
 .field-hint {
   font-size: 12px;
   color: #6b7280;
+}
+
+.trigger-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 28px;
+}
+
+.trigger-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 9999px;
+  background-color: #eff6ff;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1d4ed8;
+}
+
+.trigger-empty {
+  font-size: 13px;
+  color: #9ca3af;
 }
 
 @media (max-width: 840px) {

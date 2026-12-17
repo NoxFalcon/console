@@ -61,6 +61,12 @@ export default {
       lockedBadge: 'Script-managed',
       lockedByScriptHint:
         'Overridden and locked by the pipeline script. Remove it from the script to edit here.',
+      triggersLabel: 'Triggers',
+      triggersEmpty: 'No triggers configured',
+      triggersHint: 'Automatically parsed from the triggers block in the pipeline script.',
+      triggerTypes: {
+        MANUAL: 'Manual',
+      },
       sectionTitle: 'Pipeline',
       scriptPlaceholder: 'Enter Groovy pipeline script...',
       nameRequired: 'Pipeline name is required',
