@@ -8,8 +8,6 @@ export interface PipelineItem {
   name: string
   description: string
   script: string
-  nameLocked?: boolean
-  descriptionLocked?: boolean
   triggers?: string[]
   createdAt: number
   updatedAt: number
@@ -19,8 +17,6 @@ export interface PipelineItem {
  * 创建或更新流水线的请求载荷。
  */
 export interface SavePipelinePayload {
-  name: string
-  description: string
   script: string
 }
 
