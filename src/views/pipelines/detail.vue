@@ -270,6 +270,9 @@ function showSavedNotice(): void {
  * @return 本地化显示文本
  */
 function formatTriggerLabel(trigger: string): string {
+  if (trigger.startsWith('CRON:')) {
+    return t('pipelines.detail.triggerTypes.CRON', { expr: trigger.slice(5) })
+  }
   const key = `pipelines.detail.triggerTypes.${trigger}`
   const translated = t(key)
   return translated === key ? trigger : translated

@@ -88,6 +88,7 @@ export default {
       triggersEmpty: 'No triggers configured',
       triggerTypes: {
         MANUAL: 'Manual',
+        CRON: 'Cron ({expr})',
       },
       sectionTitle: 'Pipeline',
       scriptPlaceholder: 'Enter Groovy pipeline script...',

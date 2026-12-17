@@ -88,6 +88,7 @@ export default {
       triggersEmpty: '未配置触发器',
       triggerTypes: {
         MANUAL: '手动触发',
+        CRON: '定时触发 ({expr})',
       },
       sectionTitle: '流水线',
       scriptPlaceholder: '在此编写 Groovy 流水线脚本...',
