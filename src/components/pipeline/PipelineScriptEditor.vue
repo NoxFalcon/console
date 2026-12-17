@@ -34,6 +34,7 @@ interface Props {
   readonly?: boolean
   placeholder?: string
   minHeight?: string
+  error?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -41,6 +42,7 @@ const props = withDefaults(defineProps<Props>(), {
   readonly: false,
   placeholder: '',
   minHeight: '320px',
+  error: '',
 })
 
 const emit = defineEmits<{
@@ -273,7 +275,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="containerRef" class="script-editor-shell" />
+  <div class="script-editor-shell" :class="{ 'has-error': Boolean(error) }">
+    <div ref="containerRef" class="script-editor-canvas" />
+    <div v-if="error" class="script-editor-error" role="alert">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
+        <path
+          d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 3.25a.75.75 0 0 1 .75.75v3.25a.75.75 0 0 1-1.5 0V5A.75.75 0 0 1 8 4.25Zm0 7.5a.875.875 0 1 1 0-1.75.875.875 0 0 1 0 1.75Z"
+        />
+      </svg>
+      <span>{{ error }}</span>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -290,5 +302,35 @@ onBeforeUnmount(() => {
 .script-editor-shell:focus-within {
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.script-editor-shell.has-error {
+  border-color: #f87171;
+}
+
+.script-editor-shell.has-error:focus-within {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.script-editor-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid #fecaca;
+  border-bottom-left-radius: 7px;
+  border-bottom-right-radius: 7px;
+  background-color: #fef2f2;
+  color: #b91c1c;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.script-editor-error svg {
+  margin-top: 2px;
+  color: #dc2626;
+  flex-shrink: 0;
 }
 </style>

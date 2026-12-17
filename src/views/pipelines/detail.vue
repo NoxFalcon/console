@@ -305,15 +305,13 @@ async function handleSave(): Promise<void> {
         <template v-else-if="activeSection === 'pipeline'">
           <h2 class="section-heading">{{ t('pipelines.detail.sectionTitle') }}</h2>
 
-          <p v-if="errorMessage" class="page-error" role="alert">
-            {{ errorMessage }}
-          </p>
-
           <PipelineScriptEditor
             v-model="script"
             :completions="completions"
             :placeholder="t('pipelines.detail.scriptPlaceholder')"
+            :error="errorMessage"
             min-height="500px"
+            @update:model-value="errorMessage = ''"
           />
         </template>
       </section>
