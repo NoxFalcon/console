@@ -60,7 +60,10 @@ watch(
   () => {
     const tasks = activeRun.value?.tasks ?? []
     for (const task of tasks) {
-      if (task.status === 'FAILED' && expandedTaskIds.value[task.id] === undefined) {
+      if (
+        (task.status === 'FAILED' || task.status === 'RUNNING') &&
+        expandedTaskIds.value[task.id] === undefined
+      ) {
         expandedTaskIds.value[task.id] = true
       }
     }

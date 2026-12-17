@@ -176,7 +176,7 @@ async function loadRuns(silent = false): Promise<void> {
 }
 
 /**
- * 启动 1.5 秒运行状态轮询定时器。
+ * 启动 800 毫秒运行状态与实时日志轮询定时器。
  *
  * @return 无返回值
  */
@@ -186,7 +186,7 @@ function scheduleRunsPolling(): void {
   }
   runsPollTimer = window.setInterval(() => {
     void loadRuns(true)
-  }, 1500)
+  }, 800)
 }
 
 /**
