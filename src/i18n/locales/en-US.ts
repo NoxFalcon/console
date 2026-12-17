@@ -129,6 +129,7 @@ export default {
     cards: {
       devicesOnline: 'Online Devices',
       devicesTotal: '{total} registered total',
+      pipelinesTotal: 'Pipelines',
       activeWorkflows: 'Active Workflows',
       workflowsMeta: '{scheduled} scheduled',
       recentSucceeded: 'Recent Succeeded',
@@ -139,6 +140,10 @@ export default {
     sections: {
       recentRuns: 'Recent Executions',
       noRuns: 'No executions yet',
+      filterAll: 'All',
+      filterFailed: 'Failed',
+      filterRunning: 'Running',
+      failedBanner: '{count} failed run(s) in the last 20 executions — click any item to inspect logs',
       devices: 'Device Status',
       noDevices: 'No devices registered',
       workflows: 'Workflows',

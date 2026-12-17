@@ -129,6 +129,7 @@ export default {
     cards: {
       devicesOnline: '在线设备',
       devicesTotal: '共 {total} 台已注册',
+      pipelinesTotal: '流水线',
       activeWorkflows: '已启用工作流',
       workflowsMeta: '含定时调度 {scheduled} 个',
       recentSucceeded: '近期成功运行',
@@ -139,6 +140,10 @@ export default {
     sections: {
       recentRuns: '最近运行动态',
       noRuns: '暂无执行记录',
+      filterAll: '全部',
+      filterFailed: '仅失败',
+      filterRunning: '运行中',
+      failedBanner: '最近 20 次运行中有 {count} 次失败，请点击对应记录查看错误详情',
       devices: '设备状态',
       noDevices: '暂无已注册设备',
       workflows: '工作流速览',

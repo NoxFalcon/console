@@ -63,7 +63,23 @@ const pageTitle = computed(() => {
   return name.value || `#${pipelineId.value?.slice(0, 8)}`
 })
 
+function syncSectionFromRoute(): void {
+  if (isCreateMode.value) {
+    return
+  }
+  const sectionQuery = route.query.section
+  if (sectionQuery === 'overview' || sectionQuery === 'pipeline' || sectionQuery === 'runs') {
+    activeSection.value = sectionQuery
+  }
+  const runIdQuery = route.query.runId
+  if (typeof runIdQuery === 'string' && runIdQuery.length > 0) {
+    selectedRunId.value = runIdQuery
+    activeSection.value = 'runs'
+  }
+}
+
 onMounted(() => {
+  syncSectionFromRoute()
   void loadCompletions()
   void loadDetail()
 })
@@ -76,10 +92,13 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => route.params.id,
-  () => {
-    stopRunsPolling()
-    void loadDetail()
+  () => [route.params.id, route.query.section, route.query.runId],
+  ([nextId], [prevId]) => {
+    syncSectionFromRoute()
+    if (nextId !== prevId) {
+      stopRunsPolling()
+      void loadDetail()
+    }
   },
 )
 

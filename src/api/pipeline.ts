@@ -45,6 +45,7 @@ export interface PipelineTaskRunItem {
 export interface PipelineRunItem {
   runId: string
   pipelineId: string
+  pipelineName?: string | null
   status: string
   devicePublicKey: string | null
   workspacePath: string | null
@@ -148,6 +149,19 @@ export async function triggerPipelineRun(id: string): Promise<PipelineRunItem> {
   return request<PipelineRunItem>({
     url: `/api/v1/pipelines/${encodeURIComponent(id)}/runs`,
     method: 'POST',
+  })
+}
+
+/**
+ * 跨流水线查询全局最近运行记录列表。
+ *
+ * @param limit 最大返回条数
+ * @return 最近运行记录数组
+ */
+export async function listRecentPipelineRuns(limit = 20): Promise<PipelineRunItem[]> {
+  return request<PipelineRunItem[]>({
+    url: `/api/v1/pipelines/runs?limit=${encodeURIComponent(String(limit))}`,
+    method: 'GET',
   })
 }
 
