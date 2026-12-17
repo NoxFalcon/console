@@ -58,6 +58,8 @@ export default {
       descriptionLabel: '描述',
       descriptionPlaceholder: '可选，简要说明流水线用途',
       descriptionHint: '简要说明该流水线的触发场景或执行目标。',
+      lockedBadge: '脚本接管',
+      lockedByScriptHint: '已由流水线脚本中的声明覆盖并锁定，如需在此修改请先移除脚本中的对应声明。',
       sectionTitle: '流水线',
       scriptPlaceholder: '在此编写 Groovy 流水线脚本...',
       nameRequired: '请输入流水线名称',

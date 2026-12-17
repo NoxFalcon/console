@@ -58,6 +58,9 @@ export default {
       descriptionLabel: 'Description',
       descriptionPlaceholder: 'Optional summary of this pipeline',
       descriptionHint: 'Briefly describe what this pipeline automates.',
+      lockedBadge: 'Script-managed',
+      lockedByScriptHint:
+        'Overridden and locked by the pipeline script. Remove it from the script to edit here.',
       sectionTitle: 'Pipeline',
       scriptPlaceholder: 'Enter Groovy pipeline script...',
       nameRequired: 'Pipeline name is required',

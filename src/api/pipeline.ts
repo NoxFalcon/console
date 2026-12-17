@@ -8,6 +8,8 @@ export interface PipelineItem {
   name: string
   description: string
   script: string
+  nameLocked?: boolean
+  descriptionLocked?: boolean
   createdAt: number
   updatedAt: number
 }

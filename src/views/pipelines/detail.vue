@@ -33,6 +33,8 @@ const name = ref('')
 const savedName = ref('')
 const description = ref('')
 const script = ref('')
+const nameLocked = ref(false)
+const descriptionLocked = ref(false)
 const completions = ref<PipelineDslCompletion[]>([])
 let savedTimer: number | undefined
 
@@ -94,6 +96,8 @@ async function loadDetail(): Promise<void> {
     name.value = ''
     savedName.value = ''
     description.value = ''
+    nameLocked.value = false
+    descriptionLocked.value = false
     script.value = DEFAULT_PIPELINE_TEMPLATE
     return
   }
@@ -104,6 +108,8 @@ async function loadDetail(): Promise<void> {
     name.value = detail.name
     savedName.value = detail.name
     description.value = detail.description
+    nameLocked.value = Boolean(detail.nameLocked)
+    descriptionLocked.value = Boolean(detail.descriptionLocked)
     script.value = detail.script
   } catch (err) {
     errorMessage.value = err instanceof ApiError || err instanceof Error ? err.message : String(err)
@@ -138,7 +144,8 @@ async function handleSave(): Promise<void> {
   savedNotice.value = false
 
   const trimmedName = name.value.trim()
-  if (!trimmedName) {
+  const declaresNameInScript = /^\s*name\s*(?:\(|['"])/m.test(script.value)
+  if (!trimmedName && !nameLocked.value && !declaresNameInScript) {
     activeSection.value = 'general'
     errorMessage.value = t('pipelines.detail.nameRequired')
     return
@@ -158,7 +165,11 @@ async function handleSave(): Promise<void> {
     }
     if (isCreateMode.value) {
       const created = await createPipeline(payload)
+      name.value = created.name
       savedName.value = created.name
+      description.value = created.description
+      nameLocked.value = Boolean(created.nameLocked)
+      descriptionLocked.value = Boolean(created.descriptionLocked)
       await router.replace({ name: 'pipeline-detail', params: { id: created.id } })
       showSavedNotice()
     } else if (pipelineId.value) {
@@ -166,6 +177,8 @@ async function handleSave(): Promise<void> {
       name.value = updated.name
       savedName.value = updated.name
       description.value = updated.description
+      nameLocked.value = Boolean(updated.nameLocked)
+      descriptionLocked.value = Boolean(updated.descriptionLocked)
       script.value = updated.script
       showSavedNotice()
     }
@@ -279,25 +292,37 @@ async function handleSave(): Promise<void> {
 
           <div class="settings-form">
             <label class="field">
-              <span class="field-label">{{ t('pipelines.detail.nameLabel') }}</span>
+              <span class="field-label-row">
+                <span class="field-label">{{ t('pipelines.detail.nameLabel') }}</span>
+                <span v-if="nameLocked" class="locked-badge">{{ t('pipelines.detail.lockedBadge') }}</span>
+              </span>
               <input
                 v-model="name"
                 type="text"
                 class="field-input"
+                :disabled="nameLocked"
                 :placeholder="t('pipelines.detail.namePlaceholder')"
               />
-              <span class="field-hint">{{ t('pipelines.detail.nameHint') }}</span>
+              <span class="field-hint">
+                {{ nameLocked ? t('pipelines.detail.lockedByScriptHint') : t('pipelines.detail.nameHint') }}
+              </span>
             </label>
 
             <label class="field">
-              <span class="field-label">{{ t('pipelines.detail.descriptionLabel') }}</span>
+              <span class="field-label-row">
+                <span class="field-label">{{ t('pipelines.detail.descriptionLabel') }}</span>
+                <span v-if="descriptionLocked" class="locked-badge">{{ t('pipelines.detail.lockedBadge') }}</span>
+              </span>
               <textarea
                 v-model="description"
                 rows="3"
                 class="field-textarea"
+                :disabled="descriptionLocked"
                 :placeholder="t('pipelines.detail.descriptionPlaceholder')"
               />
-              <span class="field-hint">{{ t('pipelines.detail.descriptionHint') }}</span>
+              <span class="field-hint">
+                {{ descriptionLocked ? t('pipelines.detail.lockedByScriptHint') : t('pipelines.detail.descriptionHint') }}
+              </span>
             </label>
           </div>
         </template>
@@ -538,10 +563,35 @@ async function handleSave(): Promise<void> {
   gap: 6px;
 }
 
+.field-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .field-label {
   font-size: 13px;
   font-weight: 600;
   color: #111827;
+}
+
+.locked-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+  background-color: #f3f4f6;
+  font-size: 11px;
+  font-weight: 500;
+  color: #4b5563;
+}
+
+.field-input:disabled,
+.field-textarea:disabled {
+  background-color: #f3f4f6;
+  color: #6b7280;
+  cursor: not-allowed;
 }
 
 .field-input {
