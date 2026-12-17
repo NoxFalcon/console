@@ -15,9 +15,7 @@ import PipelineScriptEditor from '../../components/pipeline/PipelineScriptEditor
 type DetailSection = 'general' | 'pipeline'
 
 const DEFAULT_PIPELINE_TEMPLATE = `pipeline {
-  triggers {
-    manual()
-  }
+  
 }
 `
 
