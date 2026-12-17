@@ -21,6 +21,22 @@ export interface SavePipelinePayload {
 }
 
 /**
+ * 流水线单次运行记录（内存态）。
+ */
+export interface PipelineRunItem {
+  runId: string
+  pipelineId: string
+  status: string
+  devicePublicKey: string | null
+  workspacePath: string | null
+  errorMessage: string | null
+  durationMs: number | null
+  queuedAt: number
+  startedAt: number | null
+  finishedAt: number | null
+}
+
+/**
  * 流水线 DSL 语法补全项。
  */
 export interface PipelineDslCompletion {
@@ -99,6 +115,32 @@ export async function deletePipeline(id: string): Promise<void> {
   await request<void>({
     url: `/api/v1/pipelines/${encodeURIComponent(id)}`,
     method: 'DELETE',
+  })
+}
+
+/**
+ * 手动触发指定流水线运行并入队调度。
+ *
+ * @param id 流水线唯一标识
+ * @return 新建的运行记录快照
+ */
+export async function triggerPipelineRun(id: string): Promise<PipelineRunItem> {
+  return request<PipelineRunItem>({
+    url: `/api/v1/pipelines/${encodeURIComponent(id)}/runs`,
+    method: 'POST',
+  })
+}
+
+/**
+ * 查询指定流水线的运行记录列表。
+ *
+ * @param id 流水线唯一标识
+ * @return 运行记录数组
+ */
+export async function listPipelineRuns(id: string): Promise<PipelineRunItem[]> {
+  return request<PipelineRunItem[]>({
+    url: `/api/v1/pipelines/${encodeURIComponent(id)}/runs`,
+    method: 'GET',
   })
 }
 
