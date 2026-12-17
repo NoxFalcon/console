@@ -13,6 +13,7 @@ import {
   type PipelineRunItem,
 } from '../../api/pipeline'
 import { ApiError } from '../../api/types'
+import PipelineRunsPanel from '../../components/pipeline/PipelineRunsPanel.vue'
 import PipelineScriptEditor from '../../components/pipeline/PipelineScriptEditor.vue'
 
 type DetailSection = 'overview' | 'pipeline' | 'runs'
@@ -22,7 +23,7 @@ const DEFAULT_PIPELINE_TEMPLATE = `pipeline {
 }
 `
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -39,6 +40,7 @@ const description = ref('')
 const script = ref('')
 const triggers = ref<string[]>([])
 const runs = ref<PipelineRunItem[]>([])
+const selectedRunId = ref<string | null>(null)
 const completions = ref<PipelineDslCompletion[]>([])
 let savedTimer: number | undefined
 let runsPollTimer: number | undefined
@@ -209,7 +211,8 @@ async function handleManualRun(): Promise<void> {
   triggering.value = true
   runsError.value = ''
   try {
-    await triggerPipelineRun(pipelineId.value)
+    const createdRun = await triggerPipelineRun(pipelineId.value)
+    selectedRunId.value = createdRun.runId
     activeSection.value = 'runs'
     await loadRuns()
   } catch (err) {
@@ -246,65 +249,6 @@ function formatTriggerLabel(trigger: string): string {
   const key = `pipelines.detail.triggerTypes.${trigger}`
   const translated = t(key)
   return translated === key ? trigger : translated
-}
-
-/**
- * 将运行状态枚举值映射为本地化展示文案。
- *
- * @param status 运行状态枚举名
- * @return 本地化状态文本
- */
-function formatRunStatus(status: string): string {
-  const key = `runStatus.${status}`
-  const translated = t(key)
-  return translated === key ? status : translated
-}
-
-/**
- * 返回运行状态对应的样式类名。
- *
- * @param status 运行状态枚举名
- * @return 样式类名
- */
-function runStatusClass(status: string): string {
-  if (status === 'SUCCEEDED') return 'is-succeeded'
-  if (status === 'FAILED' || status === 'TIMED_OUT') return 'is-failed'
-  if (status === 'RUNNING') return 'is-running'
-  if (status === 'CANCELLED') return 'is-cancelled'
-  return 'is-queued'
-}
-
-/**
- * 将 Unix 秒级时间戳格式化为本地日期时间字符串。
- *
- * @param timestampSec Unix 秒级时间戳
- * @return 本地化时间字符串
- */
-function formatTimestamp(timestampSec: number): string {
-  return new Intl.DateTimeFormat(locale.value, {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(new Date(timestampSec * 1000))
-}
-
-/**
- * 格式化执行耗时显示文本。
- *
- * @param durationMs 耗时毫秒数
- * @return 格式化耗时文本
- */
-function formatDuration(durationMs: number | null): string {
-  if (durationMs === null) {
-    return '—'
-  }
-  if (durationMs < 1000) {
-    return `${durationMs}ms`
-  }
-  return `${(durationMs / 1000).toFixed(2)}s`
 }
 
 /**
@@ -524,37 +468,11 @@ async function handleSave(): Promise<void> {
             {{ runsError }}
           </p>
 
-          <div class="runs-card">
-            <div v-if="runsLoading && runs.length === 0" class="runs-empty">
-              {{ t('pipelines.detail.runsLoading') }}
-            </div>
-            <div v-else-if="runs.length === 0" class="runs-empty">
-              {{ t('pipelines.detail.runsEmpty') }}
-            </div>
-            <ul v-else class="runs-list">
-              <li v-for="run in runs" :key="run.runId" class="runs-row">
-                <div class="runs-row-main">
-                  <div class="runs-row-title">
-                    <span class="run-status-pill" :class="runStatusClass(run.status)">
-                      {{ formatRunStatus(run.status) }}
-                    </span>
-                    <span class="run-id mono">#{{ run.runId.slice(0, 8) }}</span>
-                  </div>
-                  <p v-if="run.workspacePath" class="runs-meta mono">
-                    {{ t('pipelines.detail.runsWorkspace') }}: {{ run.workspacePath }}
-                  </p>
-                  <p v-if="run.errorMessage" class="runs-error-text">
-                    {{ run.errorMessage }}
-                  </p>
-                </div>
-
-                <div class="runs-row-aside tabular">
-                  <span class="runs-time">{{ formatTimestamp(run.queuedAt) }}</span>
-                  <span class="runs-duration">{{ formatDuration(run.durationMs) }}</span>
-                </div>
-              </li>
-            </ul>
-          </div>
+          <PipelineRunsPanel
+            v-model:selected-run-id="selectedRunId"
+            :runs="runs"
+            :loading="runsLoading"
+          />
         </template>
       </section>
     </div>
@@ -868,133 +786,13 @@ async function handleSave(): Promise<void> {
 }
 
 .runs-error {
-  margin: 0;
+  margin: 0 0 12px;
   padding: 10px 12px;
   font-size: 12px;
   color: #dc2626;
   background-color: #fef2f2;
   border: 1px solid #fecaca;
   border-radius: 6px;
-}
-
-.runs-card {
-  background-color: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.runs-empty {
-  padding: 36px 20px;
-  font-size: 13px;
-  color: #6b7280;
-}
-
-.runs-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.runs-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.runs-row:last-child {
-  border-bottom: none;
-}
-
-.runs-row-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.runs-row-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.run-status-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.run-status-pill.is-succeeded {
-  background-color: #ecfdf5;
-  color: #047857;
-}
-
-.run-status-pill.is-failed {
-  background-color: #fef2f2;
-  color: #b91c1c;
-}
-
-.run-status-pill.is-running {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-}
-
-.run-status-pill.is-cancelled {
-  background-color: #f3f4f6;
-  color: #4b5563;
-}
-
-.run-status-pill.is-queued {
-  background-color: #fffbeb;
-  color: #b45309;
-}
-
-.run-id {
-  font-size: 13px;
-  font-weight: 500;
-  color: #111827;
-}
-
-.runs-meta {
-  margin: 0;
-  font-size: 12px;
-  color: #6b7280;
-  word-break: break-all;
-}
-
-.runs-error-text {
-  margin: 0;
-  font-size: 12px;
-  color: #dc2626;
-}
-
-.runs-row-aside {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.runs-duration {
-  color: #374151;
-}
-
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 840px) {

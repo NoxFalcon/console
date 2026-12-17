@@ -87,7 +87,7 @@ async function handleFitView(): Promise<void> {
         :elements-selectable="false"
         :fit-view-on-init="true"
         :min-zoom="0.4"
-        :max-zoom="1.6"
+        :max-zoom="1"
         class="stage-flow"
       >
         <template #node-pipeline-stage="{ data, id }">

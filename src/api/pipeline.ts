@@ -21,7 +21,26 @@ export interface SavePipelinePayload {
 }
 
 /**
- * 流水线单次运行记录（内存态）。
+ * 流水线任务步骤执行日志项。
+ */
+export interface PipelineTaskRunItem {
+  id: string
+  runId: string
+  taskName: string
+  stepIndex: number
+  script: string
+  deviceTaskId: string | null
+  status: string
+  exitCode: number | null
+  stdout: string | null
+  stderr: string | null
+  errorMessage: string | null
+  startedAt: number
+  finishedAt: number | null
+}
+
+/**
+ * 流水线单次运行记录。
  */
 export interface PipelineRunItem {
   runId: string
@@ -34,6 +53,7 @@ export interface PipelineRunItem {
   queuedAt: number
   startedAt: number | null
   finishedAt: number | null
+  tasks: PipelineTaskRunItem[]
 }
 
 /**
